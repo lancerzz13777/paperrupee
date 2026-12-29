@@ -12,7 +12,24 @@
   const REASONS = { trying: "Just trying", rising: "It's going up", cheap: "It looks cheap", hype: "Everyone's talking about it", plan: "I have a plan" };
   const LINK = "https://lancerzz13777.github.io/paperrupee/"; // goes into shared results; change to the store link once the app is there
   const native = (window.Capacitor && window.Capacitor.Plugins) || {}; // empty in a normal browser
-  const VIEWS = { trade: "Trade", money: "My money", machine: "Time machine", coach: "Coach" };
+  const VIEWS = { trade: "Trade", charts: "Charts", money: "My money", machine: "Time machine", coach: "Coach" };
+  // Charts to look at only. India's regulator has warned about apps with fake trading in listed shares, so don't add buying here (DECISIONS.md)
+  const MARKETS = {
+    forex: { name: "Forex", about: "Forex is swapping one country's money for another's. These prices move all day, Monday to Friday.", list: [
+      ["FX_IDC:USDINR", "Dollar in rupees", "How many rupees one US dollar costs. When the line goes up, the rupee is getting weaker."],
+      ["FX_IDC:EURINR", "Euro in rupees", "How many rupees one euro costs. When the line goes up, the rupee is getting weaker."],
+      ["FX:EURUSD", "Euro in dollars", "How many US dollars one euro costs. It's the most traded pair in the world."],
+      ["FX:GBPUSD", "Pound in dollars", "How many US dollars one British pound costs."],
+      ["FX:USDJPY", "Dollar in yen", "How many Japanese yen one US dollar costs. When the line goes up, the yen is getting weaker."]] },
+    india: { name: "Indian shares", about: "A share is a small piece of a company. These prices are from the last market close, not live.", list: [
+      ["BSE:SENSEX", "Sensex", "One number that follows 30 large Indian companies. People use it to say how the whole market is doing."],
+      ["BSE:RELIANCE", "Reliance", "Reliance Industries: oil, Jio and shops."],
+      ["BSE:TCS", "TCS", "Tata Consultancy Services: software and IT services."],
+      ["BSE:HDFCBANK", "HDFC Bank", "One of India's largest private banks."],
+      ["BSE:INFY", "Infosys", "Software and IT services."],
+      ["BSE:SBIN", "State Bank", "State Bank of India, the country's largest bank."],
+      ["BSE:ITC", "ITC", "Cigarettes, packaged food and paper."]] },
+  };
   const FAMOUS = [ // the 60 days shown start here; the next 40 are played
     ["BTC", "2019-12-27", "This was the COVID crash. On 12 March 2020 Bitcoin lost more than a third of its price in one day."],
     ["DOGE", "2021-02-09", "This was the 2021 Dogecoin craze, when it was all over the news."],
@@ -51,7 +68,7 @@
     const had = S; S = load();
     if (!S) welcome(); else if (had) refresh(); /* a full redraw would interrupt typing */ else { close(); render(); }
   });
-  const ui = { view: "trade", coin: "BTC", range: "1 day", amount: 500, stop: 10, target: 0, reason: "trying", times: 10, lcoin: "BTC" };
+  const ui = { view: "trade", coin: "BTC", range: "1 day", amount: 500, stop: 10, target: 0, reason: "trying", times: 10, lcoin: "BTC", market: "forex", symbol: "FX_IDC:USDINR" };
 
   // ------------------------------------------------------------------ words and numbers
   const rs = (x, d = Math.abs(x) < 100 ? 2 : 0) => (x < 0 && +Math.abs(x).toFixed(d) ? "−" : "") + "₹" + Math.abs(x).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -250,6 +267,19 @@
     }).join("")}</ul><p class="quiet" style="margin-top:8px">These are what you'd gain or lose if you sold now, after fees and tax.</p>` : `<p class="empty">Nothing yet. Your first buy will show up here, with what you'd really keep if you sold it.</p>`;
   }
 
+  // ------------------------------------------------------------------ page: charts (TradingView's free chart, in its own frame)
+  function chartsPage() {
+    const m = MARKETS[ui.market], [symbol, name, text] = m.list.find((x) => x[0] === ui.symbol) || m.list[0];
+    const look = { symbols: [[symbol + "|12M"]], width: "100%", height: "100%", autosize: true, colorTheme: "light", backgroundColor: "#cfe8ec", lineColor: "#0e3440", chartType: "area", dateRanges: ["1m|1D", "12m|1D", "60m|1W"] };
+    return `<h1>Forex and Indian shares</h1><p class="lead">${m.about}</p>
+      <div class="seg" role="group" aria-label="Which market">${Object.entries(MARKETS).map(([k, x]) => `<button data-market="${k}" ${pressed(ui.market === k)}>${x.name}</button>`).join("")}</div>
+      <div class="coins" style="margin-top:12px">${m.list.map(([k, n]) => `<button data-symbol="${k}" ${pressed(k === symbol)}>${n}</button>`).join("")}</div>
+      <p class="lead"><b>${name}.</b> ${text}</p>
+      <div class="market">${navigator.onLine ? `<div class="wait">Loading the chart…</div><iframe title="${name} chart" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" src="https://www.tradingview-widget.com/embed-widget/symbol-overview/?locale=in#${encodeURIComponent(JSON.stringify(look))}"></iframe>` : `<div class="wait"><p>The chart needs internet.<br><button class="btn" data-go="charts" style="margin-top:10px">Try again</button></p></div>`}</div>
+      <p class="quiet"><a href="https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/" target="_blank" rel="noopener nofollow" style="color:inherit">${name} chart by TradingView</a></p>
+      <p class="quiet" style="margin-top:12px">These charts are only to look at. To practise buying and selling with fake money, use the Trade page, which has crypto coins.</p>`;
+  }
+
   // ------------------------------------------------------------------ page: my money
   const total = () => E.worth(S, inr);
   function moneyPage() {
@@ -357,7 +387,7 @@
         <div class="picks">${[2, 5, 10, 20, 50].map((x) => `<button data-set="times" data-v="${x}" ${pressed(ui.times == x)}>${x}x</button>`).join("")}</div><p class="bigfact" id="wipe" role="status">${wipeText}</p></section>
       <section><h2>Your first six steps</h2><ol class="steps" style="margin-top:8px">${STEPS.map(([k, t]) => `<li class="${S.done[k] ? "done" : ""}">${t}${S.done[k] ? ' <span class="quiet">(done)</span>' : ""}</li>`).join("")}</ol></section>
       <section><h2>Words, in plain language</h2><div class="words">${Object.entries(WORDS).map(([k, [t]]) => `<button data-word="${k}">${t}</button>`).join("")}</div></section>
-      <section class="quiet"><p class="lead">Prices are live from Binance's public feed, turned into rupees with the daily ECB rate${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. <a href="privacy.html" style="color:inherit">Privacy</a></p></section></div>`;
+      <section class="quiet"><p class="lead">Prices are live from Binance's public feed, turned into rupees with the daily ECB rate${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. Forex and share charts are by TradingView. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. <a href="privacy.html" style="color:inherit">Privacy</a></p></section></div>`;
   }
   let wipeText = "Tap a number above.";
   async function showWipe() {
@@ -441,6 +471,8 @@
     else if (d.start) begin(+d.start);
     else if (d.act) ACTS[d.act](b);
     else if (d.coin) { ui.coin = d.coin; render(); }
+    else if (d.market) { ui.market = d.market; render(); }
+    else if (d.symbol) { ui.symbol = d.symbol; render(); }
     else if (d.range) { ui.range = d.range; b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); drawChart(); }
     else if (d.amount) { ui.amount = +d.amount; $("amount").value = d.amount; refresh(); }
     else if (d.set) { ui[d.set] = d.v; b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); if (d.set === "times" || d.set === "lcoin") showWipe(); }
@@ -463,7 +495,8 @@
   function render() {
     if (!S) return;
     $("nav").innerHTML = Object.entries(VIEWS).map(([k, t]) => `<button data-go="${k}" ${ui.view === k ? 'aria-current="page"' : ""}>${t}</button>`).join("");
-    $("view").innerHTML = { trade: tradePage, money: moneyPage, machine: machinePage, coach: coachPage }[ui.view]();
+    $("view").innerHTML = { trade: tradePage, charts: chartsPage, money: moneyPage, machine: machinePage, coach: coachPage }[ui.view]();
+    document.querySelector(".coins [aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" }); // the picked one can be off the side
     if (ui.view === "trade") drawChart();
     if (ui.view === "machine" && G) drawGame();
     refresh();
