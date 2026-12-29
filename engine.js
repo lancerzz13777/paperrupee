@@ -122,7 +122,7 @@
   function daily(n, coins, famous) {
     let x = (n + 1) * 2654435761 >>> 0;
     const rnd = () => { x = x + 0x6d2b79f5 >>> 0; let t = Math.imul(x ^ x >>> 15, x | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-    if (rnd() < 1 / 4) return famous[Math.floor(rnd() * famous.length)];
+    if (rnd() < 1 / 4) return famous[n % famous.length]; // in turn, so never the same one two days running
     const names = Object.keys(coins), coin = names[Math.floor(rnd() * names.length)], from = Date.parse(coins[coin]), to = Date.UTC(2026, 7, 1); // fixed end, so old and new versions agree
     return [coin, new Date(Math.floor((from + rnd() * (to - from)) / DAY) * DAY).toISOString().slice(0, 10), ""];
   }

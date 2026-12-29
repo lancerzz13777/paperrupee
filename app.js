@@ -46,7 +46,11 @@
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? s : null; } catch { return null; } };
   let S = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast("This browser isn't saving your progress. Private mode?"); } };
-  addEventListener("storage", (e) => { if (e.key === KEY) { S = load(); S ? render() : welcome(); } }); // changed in another tab
+  addEventListener("storage", (e) => { // changed in another tab
+    if (e.key !== KEY) return;
+    const had = S; S = load();
+    if (!S) welcome(); else if (had) refresh(); /* a full redraw would interrupt typing */ else { close(); render(); }
+  });
   const ui = { view: "trade", coin: "BTC", range: "1 day", amount: 500, stop: 10, target: 0, reason: "trying", times: 10, lcoin: "BTC" };
 
   // ------------------------------------------------------------------ words and numbers
@@ -67,7 +71,7 @@
   const fresh = () => live.rate > 0 && Date.now() - live.at < 30e3;
   const inr = (coin) => live.usd[coin] * live.rate;
   async function getJson(url) {
-    const r = await fetch(url, { signal: AbortSignal.timeout(12e3) });
+    const r = await fetch(url, { signal: AbortSignal.timeout?.(12e3) /* missing before iOS 16 */ });
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }
@@ -85,7 +89,7 @@
     let old = null;
     try { old = JSON.parse(localStorage.getItem(RATE_KEY)); } catch { /* first visit */ }
     if (old && old.inr > 0) live.rate = old.inr;
-    if (old && Date.now() - old.at < 12 * HOUR) return;
+    if (live.rate && old && Date.now() - old.at < 12 * HOUR) { live.rateOld = false; return; }
     try {
       const inrPerUsd = (await getJson("https://api.frankfurter.dev/v1/latest?base=USD&symbols=INR")).rates.INR;
       if (!(inrPerUsd > 0)) throw new Error("no rate");
@@ -93,12 +97,12 @@
       try { localStorage.setItem(RATE_KEY, JSON.stringify({ inr: inrPerUsd, at: Date.now() })); } catch { /* still works for this visit */ }
     } catch { live.rateOld = true; if (!live.rate) live.rate = 93.6; /* 29 Dec 2026; said on screen */ }
   }
-  let busy = false, checkedAt = 0;
+  let busy = false, checkedAt = 0, rateAt = 0;
   async function tick() {
     if (busy) return;
     busy = true;
     try {
-      if (!live.rate) await getRate();
+      if (Date.now() - rateAt > (live.rateOld ? 5 * MIN : HOUR)) { rateAt = Date.now(); await getRate(); }
       const list = Object.keys(COINS).map((c) => `"${c}USDT"`).join(",");
       for (const x of await getJson(`${API}ticker/24hr?symbols=${encodeURIComponent(`[${list}]`)}`)) {
         const coin = x.symbol.slice(0, -4);
@@ -122,7 +126,9 @@
         const from = Math.min(...S.lots.filter((l) => l.coin === coin).map((l) => l.checkedTo)), away = now - from;
         // shortcut: a dip inside the first unfinished candle is missed (under a minute if away 15 hours, up to a day if away 5 weeks)
         const step = away < 900 * MIN ? "1m" : away < 900 * 15 * MIN ? "15m" : away < 900 * HOUR ? "1h" : "1d";
-        sold.push(...E.autoSell(S, coin, await candles(coin, step, 1000, from), live.rate));
+        const s = S, past = await candles(coin, step, 1000, from);
+        if (S !== s) return; // started again, or changed in another tab, while we waited: the next tick looks again
+        sold.push(...E.autoSell(S, coin, past, live.rate));
       }
       const p = live.usd[coin];
       sold.push(...E.autoSell(S, coin, [{ t: now, T: now, o: p, h: p, l: p }], live.rate));
@@ -264,7 +270,7 @@
 
   // ------------------------------------------------------------------ page: time machine
   const { SHOWN, PLAY } = E;
-  const today = () => { const d = new Date(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 29)) / DAY); }; // day 1 is 30 Dec 2026
+  const today = () => { const d = new Date(); return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 29)) / DAY) || 1; }; // day 1 is 30 Dec 2026 (it began while it was still the 29th in the west)
   let G = null;
   function machinePage() {
     if (G) return `<div id="game"></div>`;
@@ -272,7 +278,7 @@
     const r = S.rounds, won = r.filter((x) => x.keep > x.hold).length;
     return `<div class="stack"><section><h1>Trade the past without knowing when it is</h1><p class="lead">You get a real chart from some time since 2017, with the coin and the dates hidden. Play 40 days, one tap at a time, with ${rs(10000, 0)} of separate fake money. At the end you find out what it was.</p>
       ${mine ? `<p class="lead"><b>You played today's chart: ${signed(mine.keep)}.</b> A new one comes tomorrow.</p><button class="btn alt" data-act="share" style="margin-top:12px">Share my result</button>` : `<button class="go" data-act="daily" style="max-width:340px">Play today's chart</button><p class="quiet" style="margin-top:6px">Everyone gets the same one today, so you can compare with friends.</p>`}
-      <button class="go${mine ? "" : " alt"}" data-act="round" style="max-width:340px">Play a random chart</button><p class="error" id="gerr" role="alert"></p></section>
+      <button class="go${mine ? "" : " alt"}" data-act="round" style="max-width:340px">Play a random chart</button></section>
       ${r.length ? `<section><h2>Your rounds</h2><p class="lead">You did better than simply holding the coin in ${won} of ${r.length}.</p><ul class="list">${[...r].reverse().slice(0, 10).map((x) => `<li><div><b>${COINS[x.coin].name}</b>, ${date(x.from)}<br><span class="quiet">Holding: ${rs(x.hold)}</span></div><div><b>${signed(x.keep)}</b></div></li>`).join("")}</ul></section>` : ""}</div>`;
   }
   async function newRound(btn, dailyNo) {
@@ -289,10 +295,11 @@
     try {
       const k = await candles(coin, "1d", SHOWN + PLAY, start);
       if (k.length < SHOWN + PLAY) throw new Error("short");
+      if (G && !G.result) return; // another round started while this one loaded
       const base = k[SHOWN - 1].c;
       G = { coin, story, daily: dailyNo, k, day: 0, p: k.map((c) => (c.c / base) * 100), s: E.newState(10000, 0) };
       if (ui.view === "machine") render();
-    } catch { btn.disabled = false; btn.textContent = label; if ($("gerr")) $("gerr").textContent = "The old prices didn't load. Check your internet and try again."; }
+    } catch { btn.disabled = false; btn.textContent = label; toast("The old prices didn't load. Check your internet and try again."); }
   }
   const gPrice = () => G.p[SHOWN - 1 + G.day];
   function drawGame() {
@@ -330,7 +337,7 @@
 
   /** Shares today's result without giving away the coin. */
   async function share() {
-    const r = S.rounds.find((x) => x.daily === today()) || S.rounds[S.rounds.length - 1], p = (x) => (x < 0 ? "−" : "+") + Math.abs(x / 100).toFixed(1) + "%";
+    const r = [...S.rounds].reverse().find((x) => x.daily), /* the latest daily one, also after midnight */ p = (x) => (x < 0 ? "−" : "+") + Math.abs(x / 100).toFixed(1) + "%";
     const text = `Paper Rupee, daily chart ${r.daily}\nMe: ${p(r.keep)}\nJust holding: ${p(r.hold)}\nCan you do better?${LINK ? "\n" + LINK : ""}`;
     try {
       if (native.Share) await native.Share.share({ text });
@@ -386,7 +393,7 @@
   }
   function begin(money) {
     S = E.newState(money, Date.now());
-    if (live.at) { S.startUsd = live.usd.BTC; S.startRate = live.rate; }
+    if (fresh()) { S.startUsd = live.usd.BTC; S.startRate = live.rate; }
     G = null; checkedAt = 0; save(); go("trade"); close();
   }
   const billRows = (q, name) => `<dl class="rows"><div><dt>Your ${name} sells for</dt><dd>${rs(q.gross)}</dd></div><div><dt>${word("fee", "Fee")} and GST</dt><dd>−${rs(q.fee)}</dd></div><div><dt>${word("tax", "Tax")} on the profit</dt><dd>${q.tax ? "−" + rs(q.tax) : "₹0"}</dd></div><div><dt>You get</dt><dd>${rs(q.get)}</dd></div></dl>`;
