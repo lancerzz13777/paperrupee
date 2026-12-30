@@ -3,7 +3,7 @@
   "short_name": "Paper Rupee",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#cfe8ec",
-  "theme_color": "#cfe8ec",
+  "background_color": "#0a222c",
+  "theme_color": "#0a222c",
   "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
 }
