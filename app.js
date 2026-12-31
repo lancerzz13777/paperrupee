@@ -1,7 +1,7 @@
-/* Paper Rupee's screens. The money sums are in engine.js. Everything is saved in this browser only. */
+/* Paper Rupee's screens. The money sums are in engine.js. Everything is saved in this browser, and in the person's account if they sign in (account.js). */
 (function () {
   "use strict";
-  const E = window.Engine, M = window.Markets, Y = window.Strategy, D = window.Draw, LW = window.LightweightCharts, LIST = M.LIST, $ = (id) => document.getElementById(id);
+  const E = window.Engine, M = window.Markets, Y = window.Strategy, D = window.Draw, LW = window.LightweightCharts, A = window.Account, LIST = M.LIST, $ = (id) => document.getElementById(id);
   const KEY = "dry-run-v1", RATE_KEY = "dry-run-rate";
   const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
   const COINS = { // for replays. since: first day with enough price history
@@ -54,7 +54,7 @@
   ];
 
   // ------------------------------------------------------------------ saved state
-  const extras = () => ({ shareGain: 0, week: null, weeks: [], friends: {}, badges: {}, marks: {}, plan: null, plans: [], runs: [], tries: 0, name: "", me: Math.random().toString(36).slice(2, 10) }); // added after the first version
+  const extras = () => ({ shareGain: 0, week: null, weeks: [], hist: [], friends: {}, badges: {}, marks: {}, plan: null, plans: [], runs: [], tries: 0, name: "", me: Math.random().toString(36).slice(2, 10) }); // added after the first version
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? mend({ ...extras(), ...s }) : null; } catch { return null; } };
   /** Things saved by an older version that the app no longer has (Indian shares, the trading volume rule): money put into them goes back to cash. */
   function mend(s) {
@@ -67,6 +67,7 @@
   let S = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast("This browser isn't saving your progress. Private mode?"); } };
   addEventListener("storage", (e) => { // changed in another tab
+    if (e.key === A.KEY) return paintWho();
     if (e.key !== KEY) return;
     const had = S; S = load();
     if (!S) welcome(); else if (had) refresh(); /* a full redraw would interrupt typing */ else { close(); render(); }
@@ -163,6 +164,7 @@
   function keepScore() {
     if (!known() || !fresh("BTC")) return;
     const now = Date.now(), gain = E.leagueGain(S, inr);
+    if (now - (S.hist[S.hist.length - 1] || [0])[0] > HOUR) S.hist = [...S.hist, [now, Math.round(total())]].slice(-500); // for the line on the Portfolio page
     if (S.week && E.weekStart(S.week.at) !== E.weekStart(now)) { S.weeks = [...S.weeks, { at: S.week.at, pct: S.week.pct, btc: S.week.btc, played: S.week.played }].slice(-60); S.week = null; }
     if (!S.week) { S.week = { at: now, gain, worth: total(), btcUsd: live.p.BTC, pct: 0, btc: 0, played: false }; save(); }
     const w = S.week;
@@ -204,7 +206,7 @@
     const i = STEPS.findIndex((x) => !S.done[x[0]]);
     if (i < 0) return "";
     const [, title, text, view] = STEPS[i];
-    return `<div class="step"><div><b>Step ${i + 1} of ${STEPS.length}: ${title}</b><span>${text}</span></div>${view !== "trade" ? `<button class="btn" data-go="${view}">Open</button>` : ""}</div>`;
+    return `<div class="step"><div><b>Step ${i + 1} of ${STEPS.length}: ${title}</b><span>${text}</span></div>${view !== "trade" ? `<button class="btn" data-go="${view}" ${view === "coach" ? 'data-at="wipe"' : ""}>Open</button>` : ""}</div>`;
   }
   /** The list of everything you can trade, with a filter on top. Used beside the chart and in the box on phones. */
   const marketBox = () => `<div class="tabs" role="group" aria-label="Which markets">${[["all", "All"], ...Object.entries(M.KINDS)].filter(([k]) => k === "all" || M.of(k).length).map(([k, t]) => `<button data-filter="${k}" ${pressed(ui.filter === k)}>${t}</button>`).join("")}</div>
@@ -239,7 +241,8 @@
           <span class="field">Sell by itself if it rises (${word("goal sell")})</span>${picks("target", x.m === "forex" ? [[2, "2%"], [5, "5%"], [0, "Never"]] : [[10, "10%"], [25, "25%"], [0, "Never"]])}
           <label class="field" for="reason">Why are you buying?</label><select id="reason">${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${ui.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></details>
       </section>
-      <section class="own"><h2>What you own</h2><div id="owned"></div></section></div>`;
+      <section class="own"><h2>What you own</h2><div id="owned"></div></section></div>
+      <div class="dock" id="dock"><button class="go" data-act="toslip">Buy ${name(sym)}</button><button class="go alt" id="docksell" hidden>Sell</button></div>`;
   }
   let desk = null; // the chart on screen now
   // ---- drawing on it (draw.js): shapes are saved for each market
@@ -319,7 +322,7 @@
       }
     }
     const cash = Math.floor(S.cash), b = $("buy");
-    const quick = [...[500, 1000, 2500].filter((v) => v < cash).map((v) => [v, rs(v, 0)]), ...(cash >= 100 ? [[cash, `All ${rs(cash, 0)}`]] : [])];
+    const quick = [...[500, 1000, 2500].filter((v) => v < cash).map((v) => [v, rs(v, 0)]), ...(cash >= 100 ? [[cash, "All"]] : [])];
     const html = quick.map(([v, t]) => `<button data-amount="${v}" ${pressed(ui.amount === v)}>${t}</button>`).join("");
     if ($("quick").innerHTML !== html) $("quick").innerHTML = html;
     const q = p ? E.quoteBuy(ui.amount || 0, p, x.m) : null, ok = p && ui.amount >= 100 && ui.amount <= S.cash && q.qty > 0;
@@ -332,8 +335,11 @@
       $("bill").innerHTML = row(`${word("fee", "Fee")} and charges to buy`, rs(q.fee)) + row(`${word("spread", "Spread")}, each way`, pct(E.RULES[x.m].spread, 2)) + (x.m === "forex" ? "" : row(`${x.name} you get`, qty(q.qty))) + row("It must rise this much before you're ahead", pct(E.breakEven(lot) / p - 1, 2)) +
         (st ? row("On a usual day you'd go up or down about", rs(q.amount * st.usual)) + row(`On its worst day in a year (${date((st.worst.t))}) you'd have lost`, rs(-q.amount * st.worst.m)) : "");
     }
+    const mine = S.lots.filter((l) => l.coin === sym).pop();
+    $("docksell").hidden = !mine; if (mine) $("docksell").dataset.sell = mine.id;
     refreshOwned();
   }
+  const slipSeen = new IntersectionObserver((list) => { if ($("dock")) $("dock").hidden = list[list.length - 1].isIntersecting; });
   function refreshOwned() {
     $("owned").innerHTML = S.lots.length ? `<ul class="list">${S.lots.map((l) => {
       const p = inr(l.coin), k = p && live.rate ? E.quoteSell(l, p, S.shareGain).keep : null, f = LIST[l.coin] ? (v) => show(l.coin, v * shown(l.coin)) : rs, auto = [l.stopUsd && `sells if it falls to ${f(l.stopUsd)}`, l.targetUsd && `sells if it rises to ${f(l.targetUsd)}`].filter(Boolean).join(", ");
@@ -506,8 +512,9 @@
 
   // ------------------------------------------------------------------ page: portfolio
   const total = () => E.worth(S, inr);
+  let pdesk = null; // the line of your money over time
   function moneyPage() {
-    return `<div class="stack"><section id="sum"></section><section><h2>What you own</h2><div id="owned"></div></section>
+    return `<div class="stack cols"><section class="wide"><div id="sum"></div><figure class="chart low" id="path" role="img" aria-label="Your fake money since you started"></figure></section><section><h2>What you own</h2><div id="owned"></div></section>
       <section><h2>You against two people who did nothing</h2><p class="lead">They began on ${date(S.startedAt)} with the same ${rs(S.start, 0)}. If you can't beat them, trading isn't paying you for your time.</p><div class="race" id="race"></div></section>
       <section><h2>Finished trades</h2><div id="closed"></div></section>
       <section><h2>Start again</h2><p class="lead">Clears your trades and gives you new fake money. Your name, friends, drawings and saved strategies stay.</p><button class="btn alt" data-act="reset" style="margin-top:12px">Start again</button></section></div>`;
@@ -518,6 +525,11 @@
       <dl class="tiles"><div><dt>Cash</dt><dd>${rs(S.cash)}</dd></div><div><dt>In trades</dt><dd>${rs(w - S.cash)}</dd></div><div><dt>Put aside for ${word("tax")}</dt><dd>${rs(S.taxAside)}</dd></div></dl>` : `<h1>Getting prices…</h1>`;
     refreshOwned();
     if (ready) {
+      if (!pdesk) { // your money since the start, with a line at what you started with
+        const zone = new Date().getTimezoneOffset() * -60, at = (t) => Math.floor(t / 1000) + zone, pts = new Map([[at(S.startedAt), S.start], ...S.hist.map(([t, v]) => [at(t), v]), [at(Date.now()), w]]);
+        pdesk = board($("path"), { fy: (y) => rs(y, 0), minMove: 0.01, line: true, clock: true });
+        pdesk.main.setData([...pts].sort((x, y) => x[0] - y[0]).map(([time, value]) => ({ time, value }))); pdesk.mark([[S.start, "Start", C.gold]]); pdesk.ch.timeScale().fitContent();
+      }
       const t = E.twins(S, inr("BTC"), Date.now());
       const rows = [["You", w, "you"], ["Bought Bitcoin on day one and never looked", t.btc, ""], [`Put it in a ${word("fd", "fixed deposit")}`, t.fd, ""]].sort((a, b) => b[1] - a[1]), max = rows[0][1];
       $("race").innerHTML = rows.map(([n, v, c]) => `<div class="${c}"><div class="between"><span>${n}</span><b class="num">${rs(v)}</b></div><div class="bar" style="width:${(v / max) * 100}%"></div></div>`).join("");
@@ -681,15 +693,17 @@
   // ------------------------------------------------------------------ page: coach
   function coachPage() {
     const { notes, reasons } = E.coach(S);
-    return `<div class="stack"><section><h1>What your trades say about you</h1>${notes.length ? `<div style="margin-top:14px">${notes.map((n) => `<div class="note"><h3 data-mark="${n.good ? "✓" : "!"}">${n.title}</h3><p>${n.text}</p></div>`).join("")}</div>` : `<p class="lead">Nothing to say yet. After about three trades I'll point out habits that cost beginners money, using only what you did.</p>`}</section>
+    const left = STEPS.some(([k]) => !S.done[k]), h = left ? "h2" : "h1";
+    const steps = `<section class="wide"><${left ? "h1" : "h2"}>Your first six steps</${left ? "h1" : "h2"}><ol class="steps">${STEPS.map(([k, t, more, view]) => `<li class="${S.done[k] ? "done" : ""}">${S.done[k] ? `${t} <span class="quiet">(done)</span>` : `<button data-go="${view}" ${view === "coach" ? 'data-at="wipe"' : ""}><b>${t}</b><span class="quiet">${more}</span></button>`}</li>`).join("")}</ol></section>`;
+    return `<div class="stack cols">${left ? steps : ""}<section><${h}>What your trades say about you</${h}>${notes.length ? `<div style="margin-top:14px">${notes.map((n) => `<div class="note"><h3 data-mark="${n.good ? "✓" : "!"}">${n.title}</h3><p>${n.text}</p></div>`).join("")}</div>` : `<p class="lead">Nothing to say yet. After about three trades I'll point out habits that cost beginners money, using only what you did.</p>`}</section>
       ${reasons.length ? `<section><h2>Which reason for buying works for you?</h2><ul class="list">${reasons.map((r) => `<li><div><b>${REASONS[r.reason]}</b><br><span class="quiet">${r.n} finished ${r.n === 1 ? "trade" : "trades"}</span></div><div><b>${signed(r.keep)}</b></div></li>`).join("")}</ul></section>` : ""}
       <section><h2>Were you good, or lucky?</h2><p class="lead">1,000 pretend traders buy the same things as you, with the same money, for the same time, but at random moments.</p><div id="luck">${S.closed.some((t) => LIST[t.coin]) ? `<button class="btn" data-act="luck" style="margin-top:12px">Compare me with them</button>` : `<p class="empty"><b>Finish a trade first.</b></p>`}</div></section>
       <section><h2>What borrowed money does</h2><p class="lead">Many apps let you trade with 10x or 50x ${word("leverage", "borrowed money")}. Pick one and see how often betting on a rise would have lost everything, using the past year's real prices. Most days here have one price, so the real numbers are this high or higher.</p>
         <div class="picks">${["BTC", "ETH", "DOGE", "EURUSD", "GBPUSD"].map((k) => `<button data-set="lcoin" data-v="${k}" ${pressed(ui.lcoin === k)}>${name(k)}</button>`).join("")}</div>
         <div class="picks">${[2, 5, 10, 20, 50].map((x) => `<button data-set="times" data-v="${x}" ${pressed(ui.times == x)}>${x}x</button>`).join("")}</div><p class="bigfact" id="wipe" role="status">${wipeText}</p></section>
-      <section><h2>Your first six steps</h2><ol class="steps" style="margin-top:8px">${STEPS.map(([k, t]) => `<li class="${S.done[k] ? "done" : ""}">${t}${S.done[k] ? ' <span class="quiet">(done)</span>' : ""}</li>`).join("")}</ol></section>
+      ${left ? "" : steps}
       <section><h2>Words, in plain language</h2><div class="words">${Object.entries(WORDS).map(([k, [t]]) => `<button data-word="${k}">${t}</button>`).join("")}</div></section>
-      <section class="quiet"><p class="lead">Prices: <a href="https://docs.coinmetrics.io/packages/coin-metrics-community-data" target="_blank" rel="noopener" style="color:inherit">Coin Metrics Community Data</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>, turned into candles and rupees by this app and given without any warranty. Older forex days, the dollar in rupees and all rupee amounts use the reference rates of the European Central Bank, through Frankfurter${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts, copyright TradingView, Inc. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. Nobody named here has checked or approved this app. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules and complaints</a></p></section></div>`;
+      <section class="quiet wide"><p class="lead">Prices: <a href="https://docs.coinmetrics.io/packages/coin-metrics-community-data" target="_blank" rel="noopener" style="color:inherit">Coin Metrics Community Data</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>, turned into candles and rupees by this app and given without any warranty. Older forex days, the dollar in rupees and all rupee amounts use the reference rates of the European Central Bank, through Frankfurter${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts, copyright TradingView, Inc. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. Nobody named here has checked or approved this app. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules and complaints</a></p></section></div>`;
   }
   let wipeText = "Tap a number above.";
   async function showWipe() {
@@ -721,7 +735,7 @@
   const close = () => $("dlg").open && $("dlg").close();
   function welcome() {
     dialog(`<h1 id="dlg-title">Practise first. Lose nothing.</h1><p>Paper Rupee gives you fake rupees and real prices for crypto and forex. You can't lose real money here, and you can't win any either.</p><p>It also shows the parts beginners miss: the fees, the tax, and whether you were good or just lucky.</p><p><b>How much fake money do you want?</b> Pick what you'd really have.</p>
-      <div class="picks">${[5000, 10000, 100000].map((x) => `<button data-start="${x}">${rs(x, 0)}</button>`).join("")}</div><p class="quiet" style="margin-top:14px">For people aged 18 or over. By picking an amount you say you are, and that you accept the <a href="terms.html" style="color:inherit">rules</a>.</p>`, () => { if (!S) welcome(); });
+      <div class="picks">${[5000, 10000, 100000].map((x) => `<button data-start="${x}">${rs(x, 0)}</button>`).join("")}</div><p class="quiet" style="margin-top:14px">For people aged 18 or over. By picking an amount you say you are, and that you accept the <a href="terms.html" style="color:inherit">rules</a>.</p>${A.on() ? `<p><button class="word" data-act="signin">I already have an account</button></p>` : ""}`, () => { if (!S) welcome(); });
   }
   function begin(money) {
     const { me, name: who, friends, marks, plan, plans } = S || extras();
@@ -765,6 +779,7 @@
     keepScore();
   }
   const ACTS = {
+    toslip: () => { document.querySelector(".bill").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });},
     undo: () => { const b = before[ui.coin]; if (!b?.length) return toast("Nothing to undo"); S.marks[ui.coin] = b.pop(); save(); desk?.pen?.reload(); }, droppen: () => desk?.pen?.drop(),
     clearpens: () => { if (!(S.marks[ui.coin] || []).length) return toast("There are no drawings here"); setMarks(ui.coin, []); desk?.pen?.reload(); toast("Drawings removed. Tap undo to bring them back."); },
     tolab: () => { const p = draft(); p.coin = ui.coin; p.step = testSteps(ui.coin).includes(ui.step) ? ui.step : "1d"; save(); go("lab"); },
@@ -779,7 +794,8 @@
     if (!b) { if (e.target === $("dlg") && S) close(); return; }
     const d = b.dataset;
     if (d.word) { const [t, x] = WORDS[d.word], back = $("dlg").open ? $("dlg").innerHTML : ""; dialog(`<h2 id="dlg-title">${t}</h2><p>${x}</p><button class="go" id="gotit">Got it</button>`); $("gotit").onclick = (ev) => { ev.stopPropagation(); if (back) $("dlg").innerHTML = back; else close(); }; }
-    else if (d.go) go(d.go);
+    else if (d.go) { go(d.go); if (d.at) $(d.at).scrollIntoView({ block: "center" }); }
+    else if (d.form) formBox(d.form);
     else if (d.tool !== undefined) { if (desk?.pen) desk.pen.pick(d.tool || null); }
     else if (d.color) desk?.pen?.paint(d.color);
     else if (d.plan || d.add || d.drop) editPlan(d);
@@ -808,15 +824,102 @@
     if (e.target.id === "reason") ui.reason = e.target.value;
     if (e.target.id === "amount") { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 8); ui.amount = +e.target.value; $("error").textContent = ""; refresh(); } });
 
+  // ------------------------------------------------------------------ account (optional; the requests are in account.js)
+  const back = () => { if (!S) welcome(); }; // a box closed before there is any fake money
+  let clash = null, syncing = null, syncAt = 0, syncError = "";
+  const FORMS = { // title, text above the boxes, button, second button
+    join: ["Save your progress", `Make a free account, and your practice is there on every phone and computer you sign in on. You can also go on without one.`, "Make my account", "in", "I already have an account"],
+    in: ["Sign in", "Your saved progress opens on this device.", "Sign in", "join", "Make a new account"],
+    forgot: ["New password", "Type your email. If it has an account, we send a link to choose a new password.", "Send the link", "in", "Back to sign in"],
+    erase: ["Delete your account?", "This deletes your login and the saved copy of your progress. It can't be undone. What's on this device stays. Type your password to go on.", "Delete my account", "account", "Keep my account"],
+  };
+  function formBox(kind) {
+    const [title, text, button, other, label] = FORMS[kind], fresh = kind === "join";
+    dialog(`<h2 id="dlg-title">${title}</h2><p>${text}</p><form id="accform" data-kind="${kind}">
+      ${kind === "erase" ? "" : `<label class="field" for="email">Email</label><input class="text" id="email" type="email" autocomplete="username" required maxlength="200">`}
+      ${kind === "forgot" ? "" : `<label class="field" for="pw">Password${fresh ? ", at least 8 characters" : ""}</label><input class="text" id="pw" type="password" autocomplete="${fresh ? "new" : "current"}-password" required ${fresh ? 'minlength="8"' : ""} maxlength="200">`}
+      ${fresh ? `<p class="quiet">For people aged 18 or over. By making an account you agree that we keep your email and your practice progress with Google Firebase until you delete them. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules</a></p>` : ""}
+      <p class="error" id="ferr" role="alert"></p><button class="go" type="submit">${button}</button></form>
+      ${kind === "in" ? `<button class="go alt" data-form="forgot">I forgot my password</button>` : ""}<button class="go alt" ${other === "account" ? 'data-act="account"' : `data-form="${other}"`}>${label}</button>`, back);
+  }
+  function accountBox() {
+    const m = A.who();
+    if (!m) return formBox("join");
+    if (clash) return clashBox();
+    if (!m.refresh) return formBox("in");
+    dialog(`<h2 id="dlg-title">Your account</h2><p id="accmail" style="overflow-wrap:anywhere"></p><p class="quiet" id="accsay" role="status"></p>
+      <button class="go" data-act="signout">Sign out</button><button class="go alt" data-form="erase">Delete my account</button>`, back);
+    $("accmail").textContent = m.email; // typed by the person, so never as HTML
+    paintWho();
+  }
+  const sizeUp = (s) => `${rs(s.start, 0)} to start, ${s.lots.length + s.closed.length} ${s.lots.length + s.closed.length === 1 ? "trade" : "trades"}, begun ${date(s.startedAt)}`;
+  function clashBox() {
+    dialog(`<h2 id="dlg-title">Which progress do you want?</h2><p>This device and your account hold different progress. Pick one. <b>The other is deleted.</b></p>
+      <button class="go" data-act="keepcloud">Use my account's</button><p class="quiet">${sizeUp(clash.state)}</p><button class="go alt" data-act="keephere">Use this device's</button><p class="quiet">${sizeUp(S)}</p>`, back);
+  }
+  function paintWho() {
+    const m = A.who(), b = $("who"), ok = m?.refresh && !clash && !syncError;
+    b.hidden = !A.on(); b.className = `who${ok ? " in" : m ? " bad" : ""}`;
+    b.setAttribute("aria-label", !m ? "Save your progress or sign in" : ok ? "Your account" : "Your account: needs a look");
+    if (m && $("accsay")) $("accsay").textContent = syncError || (S && A.changed(S) ? "Saving your latest changes…" : m.saved ? `Saved ${ago(Date.now() - m.saved)} ago.` : "Not saved yet.");
+  }
+  /** Puts the saved copy on this device. */
+  function takeCopy(doc) { S = mend({ ...extras(), ...doc.state }); G = null; checkedAt = {}; clash = null; save(); A.took(doc); close(); render(); paintWho(); }
+  async function syncNow() {
+    if (!A.on() || !A.who()?.refresh || clash) return;
+    return (syncing ||= syncOnce().finally(() => { syncing = null; paintWho(); }));
+  }
+  async function syncOnce() {
+    syncAt = Date.now();
+    const was = S, mark = S && A.print(S);
+    try {
+      const r = await A.sync(S);
+      if (S !== was || (S && (r.take || r.clash) && A.print(S) !== mark)) syncAt = 0; // something changed while we waited: look again
+      else if (r.take) takeCopy(r.take);
+      else if (r.clash) { clash = r.clash; clashBox(); }
+      syncError = "";
+    } catch (e) { syncError = e.message; }
+  }
+  async function submitForm(form) {
+    const kind = form.dataset.kind, b = form.querySelector("[type=submit]"), label = b.textContent, email = $("email")?.value.trim(), pw = $("pw")?.value;
+    b.disabled = true; b.textContent = "One moment…"; $("ferr").textContent = "";
+    try {
+      if (kind === "forgot") { await A.forgot(email); dialog(`<h2 id="dlg-title">Look in your email</h2><p>If that email has an account, a link is on its way. Look in the spam folder too.</p><button class="go" data-form="in">Back to sign in</button>`, back); return; }
+      if (kind === "erase") { await A.erase(pw); clash = null; close(); toast("Your account and its saved copy are deleted"); }
+      else {
+        await A.enter(kind === "join" ? "signUp" : "signInWithPassword", email, pw);
+        clash = null; await syncNow();
+        if (syncError) throw new Error(`You're signed in, but: ${syncError}`);
+        if (clash) return;
+        if (!S) welcome(); else { close(); toast(kind === "join" ? "Account made. Your progress is saved." : "You're signed in"); }
+      }
+      paintWho();
+    } catch (e) { paintWho(); if (form.isConnected) { $("ferr").textContent = e.message; b.disabled = false; b.textContent = label; } }
+  }
+  document.addEventListener("submit", (e) => { e.preventDefault(); submitForm(e.target); });
+  async function signOut(b) {
+    b.disabled = true; b.textContent = "One moment…";
+    await syncing; await syncNow();
+    if (clash) return clashBox();
+    if (S && (syncError || A.changed(S))) return accountBox(); // it says what's wrong; signing out now would lose the latest changes
+    A.forget(); S = null; clash = null; localStorage.removeItem(KEY); paintWho(); $("view").innerHTML = ""; $("purse").textContent = "";
+    welcome();
+  }
+  Object.assign(ACTS, {
+    account: accountBox, signin: () => formBox("in"), signout: signOut, keepcloud: () => takeCopy(clash),
+    keephere: async (b) => { b.disabled = true; try { await A.keepMine(S, clash); clash = null; syncError = ""; close(); toast("Saved to your account"); } catch (e) { clash = null; syncAt = 0; close(); toast(e.message); } paintWho(); },
+  });
+
   // ------------------------------------------------------------------ drawing
   function go(view) { ui.view = view; render(); scrollTo(0, 0); $("view").focus({ preventScroll: true }); }
   function render() {
     if (!S) return;
-    desk?.ch.remove(); gdesk?.ch.remove(); desk = gdesk = null; clearLab(); // the page below them is about to go
+    desk?.ch.remove(); gdesk?.ch.remove(); pdesk?.ch.remove(); desk = gdesk = pdesk = null; clearLab(); // the page below them is about to go
     $("nav").innerHTML = Object.entries(VIEWS).map(([k, [t, icon]]) => `<button data-go="${k}" ${ui.view === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${t}</button>`).join("");
     $("view").innerHTML = { trade: tradePage, lab: labPage, money: moneyPage, league: leaguePage, machine: machinePage, coach: coachPage }[ui.view]();
     document.querySelector(".strip [aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" }); // the picked one can be off the side
-    if (ui.view === "trade") drawChart();
+    slipSeen.disconnect();
+    if (ui.view === "trade") { slipSeen.observe(document.querySelector(".bill")); drawChart(); }
     if (ui.view === "machine" && G) drawGame();
     if (ui.view === "lab") showResult();
     refresh();
@@ -833,7 +936,7 @@
     if (ui.view === "lab") refreshRuns();
     if (ui.view === "money") refreshMoney();
   }
-  addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+  addEventListener("visibilitychange", () => { if (!document.hidden) tick(); syncNow(); });
 
   // Android's back button: close the box, then go to Trade, then leave
   if (native.App) native.App.addListener("backButton", () => { if ($("dlg").open) { if (S) close(); } else if (ui.view !== "trade") go("trade"); else native.App.exitApp(); });
@@ -845,6 +948,8 @@
     addEventListener("hashchange", readLink);
     setTimeout(() => { tick.failed = true; refresh(); }, 15e3);
     setInterval(tick, 5e3);
+    paintWho(); syncNow();
+    setInterval(() => { if (S && A.changed(S) && Date.now() - syncAt > (syncError ? 6e4 : 15e3)) syncNow(); }, 3e3); // shortcut: whole progress each time, at most 4 a minute; the free plan allows 20,000 saves a day
     tick().then(() => { if (ui.view === "trade" && S) drawChart(); });
   }
 })();

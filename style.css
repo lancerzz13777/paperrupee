@@ -49,6 +49,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; max-width: 1360px; margin: 0 auto; }
 .brand { font: 700 23px/1 var(--head); }
 .purse { text-align: right; line-height: 1.15; font-weight: 700; font-size: 19px; font-variant-numeric: tabular-nums; }
+.who { flex: none; width: 44px; height: 44px; margin: 0 -8px 0 -6px; border-radius: 50%; color: var(--soft); position: relative; }
+.who svg { display: block; width: 26px; height: 26px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.who.in { color: var(--fg); }
+.who.in::after, .who.bad::after { content: ""; position: absolute; right: 7px; top: 8px; width: 11px; height: 11px; border-radius: 50%; background: var(--up); border: 2px solid var(--ink); }
+.who.bad::after { background: var(--marigold); }
 .purse small { display: block; font-weight: 400; color: var(--soft); }
 nav { position: fixed; inset: auto 0 0 0; z-index: 5; display: flex; background: var(--panel); padding: 6px 4px calc(6px + var(--safe-b)); }
 nav button { flex: 1; min-width: 0; padding: 4px 0; min-height: 54px; color: var(--soft); border-radius: 10px; font-size: 14px; line-height: 1.2; font-weight: 500; }
@@ -122,6 +127,7 @@ dialog .mbox { background: none; padding: 0; margin: 10px -10px 0; }
 .btn.small { background: none; color: var(--fg); border: 2px solid var(--line); margin-top: 4px; }
 .error { color: var(--down); font-weight: 700; margin-top: 8px; min-height: 0; }
 .word { padding: 0; text-decoration: underline dotted 2px; text-underline-offset: 3px; font-weight: inherit; text-align: left; }
+.field + .text { margin-top: 4px; }
 .text { display: block; width: 100%; min-height: 50px; margin-top: 14px; padding: 6px 12px; background: #fff; border: 2px solid var(--fg); border-radius: 10px; font-weight: 500; }
 
 .list > li { border-top: 1px solid var(--line); padding: 12px 0; display: flex; gap: 14px; justify-content: space-between; align-items: center; }
@@ -166,7 +172,11 @@ dialog .mbox { background: none; padding: 0; margin: 10px -10px 0; }
 .progress i { display: block; height: 100%; background: var(--marigold); }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .controls .go { margin: 0; }
+#path { margin-top: 22px; }
+.steps { margin-top: 10px; }
 .steps li { padding: 8px 0 8px 34px; position: relative; }
+.steps button { display: block; width: 100%; min-height: 44px; padding: 0; text-align: left; line-height: 1.35; }
+.steps button span { display: block; }
 .steps li::before { content: ""; position: absolute; left: 2px; top: 11px; width: 19px; height: 19px; border: 2px solid var(--soft); border-radius: 50%; }
 .steps li.done::before { background: var(--marigold); border-color: var(--marigold); }
 .steps li.done::after { content: ""; position: absolute; left: 9px; top: 15px; width: 5px; height: 9px; border: solid #0a222c; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
@@ -175,7 +185,7 @@ dialog { border: 0; padding: 24px 20px; width: min(460px, calc(100vw - 24px)); m
 dialog::backdrop { background: rgb(4 14 18 / .72); }
 dialog p { margin-top: 10px; }
 dialog .truth { margin: 16px -20px 0; padding: 12px 20px; }
-#toast { position: fixed; left: 50%; width: max-content; top: calc(12px + var(--safe-t)); transform: translateX(-50%); background: var(--fg); color: #0a222c; font-weight: 500; padding: 10px 18px; border-radius: 10px; max-width: calc(100vw - 32px); z-index: 6; }
+#toast { position: fixed; left: 50%; width: max-content; bottom: calc(92px + var(--safe-b)); transform: translateX(-50%); background: var(--fg); color: #0a222c; font-weight: 500; padding: 10px 18px; border-radius: 10px; max-width: calc(100vw - 32px); z-index: 6; }
 #toast:empty { display: none; }
 
 select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 6px 10px; border: 2px solid var(--fg); border-radius: 10px; background: #fff; }
@@ -183,8 +193,19 @@ details { margin-top: 14px; } summary { min-height: 44px; padding-top: 8px; curs
 .two { display: flex; flex-direction: column; }
 #gside { margin-top: 20px; }
 .own { margin-top: 32px; }
+/* phones: buy and sell stay in reach until the slip itself is on screen */
+.dock { position: fixed; z-index: 4; inset: auto 0 calc(66px + var(--safe-b)) 0; display: flex; gap: 10px; padding: 8px 16px; background: linear-gradient(transparent, var(--ink) 30%); }
+.dock .go { margin: 0; min-height: 50px; } .dock .alt { background: var(--ink); }
+main:has(.dock:not([hidden])) ~ #toast { bottom: calc(144px + var(--safe-b)); }
+.bill { scroll-margin-top: 12px; }
 
 @media (min-width: 860px) {
+  .dock { display: none; }
+  #toast, main:has(.dock:not([hidden])) ~ #toast { bottom: 24px; }
+  .cols { columns: 2; column-gap: 56px; }
+  .cols > section { break-inside: avoid; margin: 0 0 40px; }
+  .cols > .wide { column-span: all; }
+  .cols > .wide .steps { columns: 2; column-gap: 56px; } .cols .steps li { break-inside: avoid; }
   body { padding-bottom: 24px; }
   .top { padding: 14px 24px; }
   nav { position: static; background: none; padding: 0; gap: 6px; }
@@ -244,7 +265,7 @@ details { margin-top: 14px; } summary { min-height: 44px; padding-top: 8px; curs
 .nums input, .lim input { width: 66px; min-height: 44px; padding: 4px 8px; margin: 0 4px; text-align: center; background: #fff; border: 2px solid var(--fg); border-radius: 10px; font-weight: 700; }
 .lim { display: block; margin-top: 6px; }
 .bill .word { min-height: 40px; }
-@media (max-width: 859px) { nav button { font-size: 13px; } }
+@media (max-width: 859px) { .purse { margin-left: auto; } nav button { font-size: 13px; } }
 @media (min-width: 860px) {
   .canvas { display: grid; grid-template-columns: 46px minmax(0, 1fr); }
   .canvas .pens { flex-direction: column; margin: 4px 0 0; padding: 0; overflow: visible; gap: 0; }
