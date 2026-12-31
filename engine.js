@@ -107,11 +107,11 @@
   function luck(trades, closes, steps, n = 1000, rnd = Math.random) {
     const mine = trades.reduce((a, t) => a + t.keep, 0), sums = [];
     for (let i = 0; i < n; i++) {
-      let sum = 0;
+      let sum = 0, gain = 0; // share losses reduce later tax, as they do for the person
       for (const t of trades) {
         const c = closes(t), k = Math.min(Math.max(1, steps(t)), c.length - 1), at = Math.floor(rnd() * (c.length - k));
         const q = quoteBuy(t.paid, c[at], t.m);
-        if (q.qty > 0) sum += quoteSell({ ...q, paid: q.amount }, c[at + k]).keep;
+        if (q.qty > 0) { const x = quoteSell({ ...q, paid: q.amount }, c[at + k], gain); sum += x.keep; if (ruleOf(q).offset) gain += x.gain; }
       }
       sums.push(sum);
     }
@@ -235,6 +235,6 @@
     ];
   }
 
-  root.Engine = { RULES, newState, weekStart, leagueGain, rivals, streak, badges, quoteBuy, quoteSell, breakEven, buy, sell, autoSell, worth, twins, luck, wipeout, daily, SHOWN, PLAY, coach, median };
+  root.Engine = { RULES, FD, newState, weekStart, leagueGain, rivals, streak, badges, quoteBuy, quoteSell, breakEven, buy, sell, autoSell, worth, twins, luck, wipeout, daily, SHOWN, PLAY, coach, median };
   if (typeof module !== "undefined") module.exports = root.Engine;
 })(typeof window !== "undefined" ? window : globalThis);
