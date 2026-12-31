@@ -394,7 +394,7 @@
     $("docksell").hidden = !mine; if (mine) $("docksell").dataset.sell = mine.id;
     refreshOwned();
   }
-  const slipSeen = new IntersectionObserver((list) => { if ($("dock")) $("dock").hidden = list[list.length - 1].isIntersecting; });
+  const slipSeen = new IntersectionObserver((list) => { if ($("dock")) $("dock").hidden = list[list.length - 1].isIntersecting; }, { rootMargin: "0px 0px -25% 0px" }); // the lowest quarter doesn't count: the menu covers part of it
   function refreshOwned() {
     const at = (sym, v) => show(sym, v * shown(sym));
     const html = (S.lots.length ? `<ul class="list">${S.lots.map((l) => {
