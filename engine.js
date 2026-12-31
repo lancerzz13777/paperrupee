@@ -12,44 +12,88 @@
   const FD = 0.065; // fixed deposit used for comparison
   const ruleOf = (x) => RULES[x.m || "crypto"]; // trades saved before forex and shares existed have no market
 
-  const newState = (money, now) => ({ v: 1, start: money, startedAt: now, cash: money, taxAside: 0, lots: [], closed: [], done: {}, rounds: [], nextId: 1, startUsd: null, startRate: null });
+  const newState = (money, now) => ({ v: 1, start: money, startedAt: now, cash: money, taxAside: 0, lots: [], closed: [], orders: [], done: {}, rounds: [], nextId: 1, startUsd: null, startRate: null });
 
-  /** The bill for spending up to `amount` rupees, charges included. Indian shares are sold whole, so less may be spent (qty 0: not even one). */
-  function quoteBuy(amount, price, m = "crypto") {
-    const r = RULES[m], paidPrice = price * (1 + r.spread);
+  /** The bill for spending up to `amount` rupees, charges included. Indian shares are sold whole, so less may be spent (qty 0: not even one).
+      side "short": the money is set aside and wins when the price falls. */
+  function quoteBuy(amount, price, m = "crypto", side) {
+    const r = RULES[m], paidPrice = price * (1 + (side === "short" ? -r.spread : r.spread));
     let cost = amount / (1 + r.buy), qty = cost / paidPrice;
     if (r.whole) { qty = Math.floor(qty + 1e-9); cost = qty * paidPrice; }
     const fee = r.whole ? cost * r.buy : amount - cost;
-    return { amount: cost + fee, cost, fee, price: paidPrice, qty, m };
+    return { amount: cost + fee, cost, fee, price: paidPrice, qty, m, side };
   }
   /** The bill for selling: what is left after charges and tax. `paid` includes the buying charges, `cost` doesn't (tax ignores charges).
       gainSoFar: earlier share gains minus losses, because for shares only the total is taxed (tax can be negative: money back). */
   function quoteSell(lot, price, gainSoFar = 0) {
-    const r = ruleOf(lot), gross = lot.qty * price * (1 - r.spread), fee = Math.min(gross, gross * r.sell + r.flat), gain = gross - lot.cost;
+    const r = ruleOf(lot), short = lot.side === "short", out = price * (1 + (short ? r.spread : -r.spread)), value = lot.qty * out; // a short buys back, so it pays the higher price
+    const gross = short ? Math.max(0, 2 * lot.cost - value) : value, fee = Math.min(gross, value * r.sell + r.flat), gain = gross - lot.cost;
     const tax = r.tax * (r.offset ? Math.max(0, gainSoFar + gain) - Math.max(0, gainSoFar) : Math.max(0, gain));
     const get = gross - fee - tax;
-    return { gross, fee, gain, tax, tds: gross * (r.tds || 0), get, keep: get - lot.paid, price: price * (1 - r.spread) };
+    return { gross, fee, gain, tax, tds: short ? 0 : gross * (r.tds || 0), get, keep: get - lot.paid, price: out };
+  }
+  /** Where the money went between buying and selling: paid + move - fees - spread - tax = get. sale: {price, fee, tax}. */
+  function bill(lot, sale) {
+    const s = ruleOf(lot).spread, dir = lot.side === "short" ? -1 : 1, back = lot.qty * sale.price, from = lot.cost / (1 + dir * s), to = back / (1 - dir * s);
+    const over = dir < 0 ? Math.max(0, back - 2 * lot.cost) : 0; // a jump past double: a short never loses more than was put in
+    return { paid: lot.paid, move: dir * (to - from) + over, fees: (lot.paid - lot.cost) + sale.fee, spread: Math.abs(lot.cost - from) + Math.abs(back - to), tax: sale.tax };
   }
   /** The price at which selling returns exactly what was paid, after everything. */
   function breakEven(lot) {
-    const r = ruleOf(lot), gross = (lot.paid + r.flat - r.tax * lot.cost) / (1 - r.sell - r.tax);
+    const r = ruleOf(lot);
+    if (lot.side === "short") return ((2 - r.tax) * lot.cost - lot.paid - r.flat) / (1 + r.sell - r.tax) / (lot.qty * (1 + r.spread));
+    const gross = (lot.paid + r.flat - r.tax * lot.cost) / (1 - r.sell - r.tax);
     return gross / (lot.qty * (1 - r.spread));
   }
 
-  function buy(s, o) {
+  /** How much to put in so that hitting the safety sell costs `risk` rupees, costs included. */
+  function sizeFor(risk, stopPct, m, side) {
+    const q = quoteBuy(1000, 100, m, side), lost = -quoteSell({ ...q, paid: q.amount }, 100 * (1 + (side === "short" ? stopPct : -stopPct) / 100)).keep;
+    return (1000 * risk) / lost;
+  }
+
+  function check(s, o) {
     if (!(o.amount >= 100)) throw new Error("The smallest buy is ₹100.");
+    if (o.stopPct >= 100 || (o.side === "short" && o.targetPct >= 100)) throw new Error("A price can't fall 100% or more.");
     if (o.amount > s.cash + 0.005) throw new Error("That is more than the cash you have.");
+  }
+  function buy(s, o) {
+    check(s, o);
     if (!(o.usd > 0 && o.rate > 0)) throw new Error("No fresh price yet.");
-    const q = quoteBuy(Math.min(o.amount, s.cash), o.usd * o.rate, o.m);
+    const q = quoteBuy(Math.min(o.amount, s.cash), o.usd * o.rate, o.m, o.side), dir = o.side === "short" ? -1 : 1;
     if (!(q.qty > 0)) throw new Error("That isn't enough for one share.");
     const lot = {
-      id: s.nextId++, coin: o.coin, m: q.m, qty: q.qty, paid: q.amount, cost: q.cost, buyFee: q.fee, buyPrice: q.price, buyUsd: o.usd, buyAt: o.now, checkedTo: o.now,
-      stopUsd: o.stopPct ? o.usd * (1 - o.stopPct / 100) : null, targetUsd: o.targetPct ? o.usd * (1 + o.targetPct / 100) : null, reason: o.reason || null,
+      id: o.id || s.nextId++, coin: o.coin, m: q.m, ...(o.side === "short" ? { side: "short" } : {}), qty: q.qty, paid: q.amount, cost: q.cost, buyFee: q.fee, buyPrice: q.price, buyUsd: o.usd, buyAt: o.now, checkedTo: o.now,
+      stopUsd: o.stopPct ? o.usd * (1 - (dir * o.stopPct) / 100) : null, targetUsd: o.targetPct ? o.usd * (1 + (dir * o.targetPct) / 100) : null, ...(o.trail && o.stopPct ? { trail: o.stopPct } : {}), reason: o.reason || null,
       share: q.amount / (s.cash + s.lots.reduce((a, l) => a + l.paid, 0)),
     };
     s.cash -= q.amount;
     s.lots.push(lot);
     return lot;
+  }
+
+  /** An order that waits for a price. o: like buy(), with `at` (the price waited for) and `usd` (the price now). The money is taken when it fills. */
+  function place(s, o) {
+    check(s, o);
+    if (!(o.usd > 0)) throw new Error("No fresh price yet.");
+    if (!(o.at > o.usd / 10 && o.at < o.usd * 10)) throw new Error("Type a price nearer to today's.");
+    if (s.orders.length >= 20) throw new Error("You have 20 waiting orders. Cancel one first.");
+    const order = { id: s.nextId++, coin: o.coin, m: o.m, side: o.side, amount: o.amount, at: o.at, above: o.at > o.usd, stopPct: o.stopPct, targetPct: o.targetPct, trail: o.trail, reason: o.reason, since: o.now, checkedTo: o.now };
+    s.orders.push(order);
+    return order;
+  }
+  /** Fills the waiting orders of a coin whose price was reached. Gives the new lots, and the orders dropped because the cash was gone. */
+  function fill(s, coin, candles, rate) {
+    const filled = [], dropped = [];
+    const from = candles[0]?.o, near = (o) => Math.abs(o.at - from); // the price passes the nearest order first
+    for (const o of s.orders.filter((x) => x.coin === coin).sort((a, b) => near(a) - near(b))) {
+      const c = candles.find((k) => k.t >= o.checkedTo && (o.above ? k.h >= o.at : k.l <= o.at)), last = candles[candles.length - 1];
+      if (!c) { if (last) o.checkedTo = Math.max(o.checkedTo, last.t); continue; }
+      s.orders = s.orders.filter((x) => x !== o);
+      const usd = o.above ? Math.max(c.o, o.at) : Math.min(c.o, o.at); // after a jump you get the price there was
+      try { filled.push(buy(s, { ...o, usd, rate, now: Math.min(c.T, Date.now()) })); } catch { dropped.push(o); }
+    }
+    return { filled, dropped };
   }
 
   function sell(s, id, o) {
@@ -70,6 +114,15 @@
     return t;
   }
 
+  const SHORT_END = 1.95; // near double, a short has lost all its money, so it closes whatever its owner set
+  /** Sales and waiting orders of one coin, candle by candle, so that things happen in the order they would have.
+      shortcut: an order that fills in a candle has its safety sell checked from the next one; and other coins' sales in the same absence may free cash too late */
+  function walk(s, coin, candles, rate) {
+    const all = { sold: [], filled: [], dropped: [] };
+    for (const c of candles) { all.sold.push(...autoSell(s, coin, [c], rate)); const f = fill(s, coin, [c], rate); all.filled.push(...f.filled); all.dropped.push(...f.dropped); }
+    return all;
+  }
+
   /** Auto-sells a coin's lots that crossed their safety or goal price. candles: [{t, T, o, h, l}] in its own money (dollars for crypto), oldest first
       (t = open time, T = close time). If one candle touched both, the worse one counts. Returns the sales. */
   function autoSell(s, coin, candles, rate) {
@@ -77,9 +130,11 @@
     for (const lot of s.lots.filter((l) => l.coin === coin)) {
       for (const c of candles) {
         if (c.t < lot.checkedTo) continue; // a candle that began before we last looked may hold older prices
+        const short = lot.side === "short", stop = short ? Math.min(lot.stopUsd || Infinity, lot.buyUsd * SHORT_END) : lot.stopUsd, goal = lot.targetUsd;
         let usd = null, how;
-        if (lot.stopUsd && c.l <= lot.stopUsd) { usd = Math.min(c.o, lot.stopUsd); how = "safety"; }
-        else if (lot.targetUsd && c.h >= lot.targetUsd) { usd = Math.max(c.o, lot.targetUsd); how = "goal"; }
+        if (stop && (short ? c.h >= stop : c.l <= stop)) { usd = short ? Math.max(c.o, stop) : Math.min(c.o, stop); how = "safety"; }
+        else if (goal && (short ? c.l <= goal : c.h >= goal)) { usd = short ? Math.min(c.o, goal) : Math.max(c.o, goal); how = "goal"; }
+        else if (lot.trail && stop) lot.stopUsd = short ? Math.min(stop, c.l * (1 + lot.trail / 100)) : Math.max(stop, c.h * (1 - lot.trail / 100));
         if (usd) { sold.push(sell(s, lot.id, { usd, rate, now: Math.min(c.T, Date.now()), how })); break; }
       }
       const last = candles[candles.length - 1];
@@ -110,7 +165,7 @@
       let sum = 0, gain = 0; // share losses reduce later tax, as they do for the person
       for (const t of trades) {
         const c = closes(t), k = Math.min(Math.max(1, steps(t)), c.length - 1), at = Math.floor(rnd() * (c.length - k));
-        const q = quoteBuy(t.paid, c[at], t.m);
+        const q = quoteBuy(t.paid, c[at], t.m, t.side);
         if (q.qty > 0) { const x = quoteSell({ ...q, paid: q.amount }, c[at + k], gain); sum += x.keep; if (ruleOf(q).offset) gain += x.gain; }
       }
       sums.push(sum);
@@ -152,11 +207,11 @@
       const big = buys.filter((t) => t.share > 0.5).length;
       if (big) add(false, "Too much on one buy", `${big} of your buys used more than half your money. With a tenth each time, one mistake costs you little.`);
     }
-    const revenge = all.filter((b) => c.some((x) => x.keep < 0 && x.id !== b.id && b.buyAt >= x.sellAt && b.buyAt - x.sellAt < 30 * 6e4));
+    const revenge = all.filter((b) => c.some((x) => x.keep < -0.01 * s.start && x.id !== b.id && b.buyAt >= x.sellAt && b.buyAt - x.sellAt < 30 * 6e4));
     if (revenge.length) {
       const times = buys.filter((b) => revenge.some((t) => same(t, b))).length;
-      const r = revenge.filter((t) => t.sellAt).reduce((a, t) => a + t.keep, 0);
-      add(false, "Buying again right after a loss", `You did this ${times === 1 ? "once" : times + " times"}, within 30 minutes. ${r < 0 ? `Those trades lost ${rs(r)} more.` : "It went fine this time, but it's called revenge trading for a reason."}`);
+      const over = revenge.filter((t) => t.sellAt), r = over.reduce((a, t) => a + t.keep, 0);
+      add(false, "Buying again right after a loss", `You did this ${times === 1 ? "once" : times + " times"}, within 30 minutes. ${!over.length ? "That's called revenge trading, and it's how small losses grow." : r < 0 ? `Those trades lost ${rs(r)} more.` : "It went fine this time, but it's called revenge trading for a reason."}`);
     }
     const perDay = {};
     buys.forEach((t) => { const d = new Date(t.buyAt).toDateString(); perDay[d] = (perDay[d] || 0) + 1; });
@@ -175,8 +230,20 @@
     return { notes: out, reasons };
   }
 
+  /** The numbers traders look at. null: no finished trades. factor: rupees won for each rupee lost. */
+  function stats(closed) {
+    if (!closed.length) return null;
+    const by = {}; for (const t of closed) { const k = `${t.coin} ${t.buyAt}`; by[k] = { keep: (by[k]?.keep || 0) + t.keep }; } // sold in parts is still one trade
+    const trades = Object.values(by), sum = (a) => a.reduce((x, t) => x + t.keep, 0), w = trades.filter((t) => t.keep > 0), l = trades.filter((t) => t.keep <= 0);
+    let run = 0, top = 0, fall = 0;
+    for (const t of [...closed].sort((a, b) => a.sellAt - b.sellAt)) { run += t.keep; top = Math.max(top, run); fall = Math.max(fall, top - run); }
+    return { n: trades.length, won: w.length, win: w.length ? sum(w) / w.length : 0, loss: l.length ? sum(l) / l.length : 0, factor: l.length && sum(l) ? sum(w) / -sum(l) : null, costs: closed.reduce((a, t) => a + t.buyFee + t.sellFee, 0), fall };
+  }
+
   // ------------------------------------------------------------------ league, streak and badges
   const WEEK = 7 * DAY, IST = 5.5 * 36e5;
+  /** This week so far, for the person and for Bitcoin. w.base: the person's result before "Start again". */
+  const weekResult = (w, gain, btcUsd) => ({ pct: (w.base || 0) + (gain - w.gain) / w.worth, btc: btcUsd / w.btcUsd - 1 });
   /** Monday 00:00 in India, for the week that holds `now`. */
   const weekStart = (now) => Math.floor((now + IST + 3 * DAY) / WEEK) * WEEK - 3 * DAY - IST;
   /** Rupees won or lost in everything that counts for the league. Indian shares don't: their prices are a year old, so anyone could look up what comes next. */
@@ -235,6 +302,6 @@
     ];
   }
 
-  root.Engine = { RULES, FD, newState, weekStart, leagueGain, rivals, streak, badges, quoteBuy, quoteSell, breakEven, buy, sell, autoSell, worth, twins, luck, wipeout, daily, SHOWN, PLAY, coach, median };
+  root.Engine = { RULES, FD, newState, weekStart, weekResult, SHORT_END, leagueGain, rivals, streak, badges, quoteBuy, quoteSell, bill, breakEven, sizeFor, buy, place, fill, sell, autoSell, walk, stats, worth, twins, luck, wipeout, daily, SHOWN, PLAY, coach, median };
   if (typeof module !== "undefined") module.exports = root.Engine;
 })(typeof window !== "undefined" ? window : globalThis);

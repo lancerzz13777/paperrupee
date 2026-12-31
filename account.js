@@ -80,7 +80,7 @@
   /** A short mark of what the person did. Things the app does by itself (safety sells, running strategies, scores) are left out:
       every device works those out from the same prices, so they must not count as a change. */
   function print(s) {
-    const t = JSON.stringify([s.startedAt, s.start, s.nextId, s.closed.filter((x) => x.how === "you").length, s.rounds.length, s.rounds[s.rounds.length - 1]?.keep, s.name, s.friends, s.marks, s.plans, s.runs.map((r) => r.id)]);
+    const t = JSON.stringify([s.startedAt, s.start, s.nextId, s.closed.filter((x) => x.how === "you").length, s.rounds.length, s.rounds[s.rounds.length - 1]?.keep, s.name, s.friends, s.marks, s.plans, s.runs.map((r) => r.id), s.edits || 0]); // edits: a changed safety sell or a cancelled order
     let h = 5381, g = 52711;
     for (let i = 0; i < t.length; i++) { h = (h * 33) ^ t.charCodeAt(i); g = (g * 31) ^ t.charCodeAt(i); }
     return (h >>> 0).toString(36) + "." + (g >>> 0).toString(36);

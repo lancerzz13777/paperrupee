@@ -101,6 +101,6 @@
     return { money, end, worth, held, hold: held[held.length - 1], trades: s.trades, won, open, short: s.short, fall: fall([money, ...v]), holdFall: fall([money, ...held]), thirds, from: k[from].t, to: k[k.length - 1].T, closes: k.slice(from).map((d) => d.c) };
   }
 
-  root.Strategy = { RULES, tidy, warm, fresh, play, test, avg, rsi, band, quickAvg };
+  root.Strategy = { RULES, tidy, warm, fresh, play, test, avg, rsi, band, macd, quickAvg };
   if (typeof module !== "undefined") module.exports = root.Strategy;
 })(typeof window !== "undefined" ? window : globalThis);

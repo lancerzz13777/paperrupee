@@ -13,7 +13,7 @@
   const LINK = "https://lancerzz13777.github.io/paperrupee/"; // goes into shared results; change to the store link once the app is there
   const native = (window.Capacitor && window.Capacitor.Plugins) || {}; // empty in a normal browser
   const VIEWS = { // name and icon
-    trade: ["Trade", "M7 4v3m0 8v5M4.5 7h5v8h-5zM17 3v4m0 6v4M14.5 7h5v6h-5z"], lab: ["Strategy", "M4 20h16M5 15l4-5 4 3 6-8M19 9V5h-4"], money: ["Portfolio", "M4 7h16v12H4zM9 7V4h6v3M4 12h16"],
+    money: ["Home", "M4 11l8-7 8 7v9h-5v-6H9v6H4z"], trade: ["Trade", "M7 4v3m0 8v5M4.5 7h5v8h-5zM17 3v4m0 6v4M14.5 7h5v6h-5z"], lab: ["Strategy", "M4 20h16M5 15l4-5 4 3 6-8M19 9V5h-4"],
     league: ["League", "M7 4h10v6a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.5 5M17 6h3c0 3-1 5-3.5 5M12 15v3m-4 2h8"], machine: ["Replay", "M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4M12 8v4l3 2"], coach: ["Learn", "M3 9l9-4 9 4-9 4zM7 11v4c3 2.500 7 2.500 10 0v-4M21 9v5"],
   };
   const FAMOUS = [ // the 60 days shown start here; the next 40 are played
@@ -32,9 +32,15 @@
     "goal sell": ["Goal sell", "Sells for you when the price rises to the level you chose, so you don't have to watch it. Others call it a target."],
     "leverage": ["Trading with borrowed money", "Others call it leverage. With 10x, ₹1,000 acts like ₹10,000, so a 10% fall takes your whole ₹1,000. Paper Rupee doesn't let you trade with it, but the Learn page shows what it does."],
     "spread": ["Spread", "The gap between the buying and the selling price. You buy slightly above the price you see and sell slightly below it. Here it's 0.1% each way for crypto and 0.01% for forex."],
+    "short": ["Betting on a fall", "Others call it shorting. You win when the price goes down and lose when it goes up. A price can rise without limit, so a real short can lose more than you put in. Here you can't lose more than that: it closes by itself if the price nearly doubles. Daily charges for holding a real short aren't counted."],
+    "own price": ["An order at your price", "It waits until the price gets there, then buys. Below today's price others call it a limit order: you hope to buy cheaper. Above it, a stop order: you buy only once the price proves it can rise. If the price jumps past your level, you get the price it jumped to. It also fills while the app is closed, from the real prices of that time. For a short it's the other way round: you wait for a higher price, or for a fall to begin."],
+    "trailing": ["A safety sell that follows", "Others call it a trailing stop. When the price rises, your safety sell rises with it and keeps the same distance. When the price falls, it stays where it is. For a short it follows the price down instead."],
+    "risk 1%": ["Risk 1%", "Picks the amount for you: small enough that if your safety sell is reached, you lose about 1% of all your money, costs included. Many careful traders size every trade like this."],
+    "world price": ["Why this isn't an Indian exchange's price", "This is the world price in dollars, turned into rupees with the European Central Bank's rate. Indian exchanges often ask a few percent more or less. Good for practice, not for a real trade."],
+    "factor": ["Won for each ₹1 lost", "All your wins added up, divided by all your losses. Above 1 you're ahead, below 1 you're behind. Others call it the profit factor."],
     "candle": ["How to read a candle", "Each candle is one slice of time, such as 15 minutes. The thick part goes from the first price to the last one. Green means it ended higher, red means it ended lower. The thin lines show the highest and lowest price on the way. A candle tells you what happened, not what comes next."],
-    "average": ["Average line", "The yellow line is the average of the last 20 candles. It smooths out the jumps, so you can see which way the price has been heading."],
-    "old prices": ["Testing on old prices", "Others call it a backtest. Your rules are played over past candles, as if you had followed them then. It shows what would have happened, not what will. If you try enough versions, one of them will look good by luck alone. Older than a week there's one price a day, so a dip within a day isn't counted."],
+    "average": ["Average lines", "The yellow line is the average of the last 20 candles, the blue one of the last 50. They smooth out the jumps, so you can see which way the price has been heading."],
+    "old prices": ["Testing on old prices", "Others call it a backtest. Your rules are played over past candles, as if you had followed them then. It shows what would have happened, not what will. If you try enough versions, one of them will look good by luck alone. Older than a week there's one price a day, so a dip within a day isn't counted. Old crypto prices are in rupees at that day's own dollar rate."],
     "rsi": ["RSI", "A number from 0 to 100 that compares the last 14 candles' rises with their falls. Many traders call under 30 oversold and over 70 overbought. A strong move can keep it there for a long time."],
     "macd": ["MACD", "The gap between a quick average (12 candles) and a slow one (26). Its signal line is the average of that gap over 9 candles. Crossing above it means the price has started rising faster."],
     "bands": ["Bands", "Two lines around an average, others call them Bollinger bands. They sit twice the usual distance away, so they widen when the price jumps around. Being outside them is unusual, not a promise that it turns back."],
@@ -44,8 +50,16 @@
     "break-even": ["Break-even", "The price at which you get back exactly what you paid, after fees and tax. Anything below it is a loss."],
     "fd": ["Fixed deposit (FD)", "Money you leave with a bank for a fixed time at a fixed rate. Here it earns 6.5% a year."],
   };
+  const LESSONS = { // one minute each
+    l1: ["What moves a price", "A price is only what the last buyer and seller agreed on. It rises when buyers are in a hurry and falls when sellers are. News matters less than how it differs from what people already expected, which is why a price can fall on good news."],
+    l2: ["How much to put in", "Decide what you can stand to lose before you think about what you could win. With ₹10,000, risking 1% means losing ₹100 when you're wrong. You can then be wrong ten times in a row and still have about ₹9,000. Put everything into one trade and one bad day can undo months."],
+    l3: ["Getting out", "Choose your way out before you go in. A safety sell limits the loss. A goal sell takes the win. Most beginners do the opposite: they sell winners fast and hold losers, hoping."],
+    l4: ["Why costs matter so much", "One crypto round trip here costs about 0.8% before tax. Trade once a day and that's far more than most people could ever earn. Fewer, better trades beat many small ones."],
+    l5: ["Most people who trade often lose", "SEBI looked at people in India trading share futures and options from April 2021 to March 2024: 93 in 100 lost money. They weren't all careless. Costs, borrowed money and full-time professionals on the other side add up."],
+    l6: ["Before you use real money", "Practise until you've finished at least 30 trades and are ahead after costs. Then use only money you could lose completely. Check that a broker is registered with SEBI, and look at the RBI's alert list for forex apps. Anyone who promises a fixed return, or asks you to pay to take your profit out, is a cheat."],
+  };
   const STEPS = [
-    ["buy", "Buy a little of anything", "Start small. ₹500 of Bitcoin or euros is plenty.", "trade"],
+    ["buy", "Buy a little of anything", "Start small. ₹500 of Bitcoin or gold is plenty.", "trade"],
     ["safety", "Buy once with a safety sell", "It sells for you if the price falls too far.", "trade"],
     ["sell", "Sell something and read the bill", "See where the money goes.", "trade"],
     ["machine", "Finish one replay", "40 days of real prices in two minutes.", "machine"],
@@ -54,12 +68,14 @@
   ];
 
   // ------------------------------------------------------------------ saved state
-  const extras = () => ({ shareGain: 0, week: null, weeks: [], hist: [], friends: {}, badges: {}, marks: {}, plan: null, plans: [], runs: [], tries: 0, name: "", me: Math.random().toString(36).slice(2, 10) }); // added after the first version
+  const extras = () => ({ shareGain: 0, week: null, weeks: [], hist: [], friends: {}, badges: {}, marks: {}, plan: null, plans: [], runs: [], orders: [], edits: 0, pro: null, inds: [], tries: 0, name: "", me: Math.random().toString(36).slice(2, 10) }); // added after the first version
   const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.v === 1 ? mend({ ...extras(), ...s }) : null; } catch { return null; } };
   /** Things saved by an older version that the app no longer has (Indian shares, the trading volume rule): money put into them goes back to cash. */
   function mend(s) {
     const gone = s.lots.filter((l) => !LIST[l.coin]), has = ([r]) => Y.RULES[r];
     if (gone.length) { s.cash += gone.reduce((a, l) => a + l.paid, 0); s.lots = s.lots.filter((l) => LIST[l.coin]); s.back = (s.back || 0) + gone.reduce((a, l) => a + l.paid, 0); }
+    s.orders = s.orders.filter((o) => LIST[o.coin]);
+    if (s.pro === null) s.pro = Object.values(s.marks).some((l) => l.length > 0); // whoever drew before keeps the drawing tools
     for (const p of [s.plan, ...s.plans]) if (p) { p.buy = p.buy.filter(has); p.sell = p.sell.filter(has); }
     s.runs = s.runs.filter((r) => LIST[r.plan.coin] && [...r.plan.buy, ...r.plan.sell].every(has));
     return s;
@@ -72,7 +88,7 @@
     const had = S; S = load();
     if (!S) welcome(); else if (had) refresh(); /* a full redraw would interrupt typing */ else { close(); render(); }
   });
-  const ui = { view: "trade", coin: "BTC", step: "15m", kind: "candles", avg: false, filter: "all", amount: 500, stop: 10, target: 0, reason: "trying", times: 10, lcoin: "BTC" };
+  const ui = { view: "money", coin: "BTC", step: "15m", kind: "candles", filter: "all", amount: 500, stop: 10, target: 0, side: "", when: "", at: "", trail: false, reason: "trying", times: 10, lcoin: "BTC" };
 
   // ------------------------------------------------------------------ words and numbers
   const rs = (x, d = Math.abs(x) < 100 ? 2 : 0) => (x < 0 && +Math.abs(x).toFixed(d) ? "−" : "") + "₹" + Math.abs(x).toLocaleString("en-IN", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -80,19 +96,24 @@
   const signed = (x) => `<span class="num ${x >= 0 ? "up" : "down"}">${x >= 0 ? "+" : ""}${rs(x)}</span>`;
   const pct = (x, d = 1) => Math.abs(x * 100).toFixed(d) + "%";
   const word = (w, text) => `<button class="word" data-word="${w}">${text || w}</button>`;
-  const ago = (ms) => ms < HOUR ? `${Math.max(1, Math.round(ms / MIN))} min` : ms < 2 * DAY ? `${Math.round(ms / HOUR)} hours` : `${Math.round(ms / DAY)} days`;
+  const ago = (ms) => ms < MIN ? "under a minute" : ms < HOUR ? `${Math.max(1, Math.round(ms / MIN))} min` : ms < 2 * DAY ? `${Math.round(ms / HOUR)} hours` : `${Math.round(ms / DAY)} days`;
+  const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  /** What was typed, as a number. Nothing typed is 0, anything unclear is NaN: a number is never changed quietly. */
+  const typed = (t, digits = 2) => { t = t.replace(/[₹,\s]/g, ""); return new RegExp(`^\\d{0,9}(\\.\\d{0,${digits}})?$`).test(t) ? +t || 0 : NaN; };
   const date = (t) => new Date(t).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   const qty = (x) => x.toLocaleString("en-IN", { maximumSignificantDigits: 4 });
   const pressed = (on) => `aria-pressed="${!!on}"`;
   const name = (sym) => (LIST[sym]?.m === "forex" ? LIST[sym].pair : (LIST[sym] || COINS[sym] || { name: sym }).name);
   const pc = (x, d = 2) => (x < 0 ? "−" : "+") + pct(x, d);
   const pcs = (x) => `<span class="num ${x >= 0 ? "up" : "down"}">${pc(x)}</span>`;
-  let toastTimer;
-  const toast = (t) => { $("toast").textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").textContent = ""), 5000); };
+  const what = (l) => name(l.coin) + (l.side === "short" ? " short" : "");
+  let toastTimer, toastAt = 0;
+  const toast = (t) => { const was = Date.now() - toastAt < 1500 && $("toast").textContent; toastAt = Date.now(); $("toast").textContent = was ? `${was}. ${t}` : t; /* two at once: show both */ clearTimeout(toastTimer); toastTimer = setTimeout(() => ($("toast").textContent = ""), 5000); };
 
   // ------------------------------------------------------------------ prices (free, no key)
-  const live = { p: {}, change: {}, at: { crypto: 0, forex: 0 }, rate: 0, rateOld: false }; // p: price in the thing's own money
-  const fresh = (sym) => live.rate > 0 && (!LIST[sym] ? false : LIST[sym].daily ? !live.rateOld : Date.now() - live.at[LIST[sym].m] < 30e3);
+  const live = { p: {}, change: {}, at: {}, rate: 0, rateOld: false }; // p: price in the thing's own money
+  const fresh = (sym) => live.rate > 0 && (!LIST[sym] ? false : LIST[sym].daily ? !live.rateOld : !M.closed(sym, Date.now()) && Date.now() - (live.at[sym] || 0) < 30e3);
+  const noPrice = (sym) => (M.closed(sym, Date.now()) ? "Forex is closed for the weekend" : "Waiting for a new price");
   const unit = (sym) => (LIST[sym]?.daily ? 1 : live.rate); // rupees for one of its own money
   const inr = (sym) => live.p[sym] * unit(sym);
   const known = () => live.rate > 0 && S.lots.every((l) => inr(l.coin) > 0);
@@ -121,15 +142,14 @@
     }
     live.p.USDINR = live.rate;
     await Promise.allSettled(Object.keys(M.KINDS).map(async (m) => {
-      for (const [k, [p, ch]] of Object.entries(await M.latest(m))) { live.p[k] = p; live.change[k] = ch; }
-      live.at[m] = Date.now();
+      for (const [k, [p, ch]] of Object.entries(await M.latest(m))) { live.p[k] = p; live.change[k] = ch; live.at[k] = Date.now(); }
     }));
     if (S) {
       try {
         if (!S.startUsd && fresh("BTC")) { S.startUsd = live.p.BTC; S.startRate = live.rate; save(); }
         await autoSells();
         await runPlans();
-        S.seenAt = Date.now();
+        S.seenAt = Date.now(); if (known()) S.seen = { at: S.seenAt, worth: total() };
         if (S.lots.some((l) => Date.now() - l.buyAt >= DAY)) done("wait");
         keepScore();
       } catch { /* the next tick tries again */ }
@@ -137,26 +157,29 @@
     busy = false;
     refresh();
   }
-  /** Safety and goal sells. After a gap (app closed, phone asleep) it goes through the real prices of that time first. */
+  /** Waiting orders, safety and goal sells. After a gap (app closed, phone asleep) it goes through the real prices of that time first. */
   async function autoSells() {
-    const now = Date.now(), sold = [];
-    for (const sym of new Set(S.lots.filter((l) => l.stopUsd || l.targetUsd).map((l) => l.coin))) {
+    const now = Date.now(), sold = [], filled = [], dropped = [];
+    for (const sym of new Set([...S.lots.filter((l) => l.stopUsd || l.targetUsd || l.side), ...S.orders].map((l) => l.coin))) {
       if (!fresh(sym)) continue;
+      const run = (k) => { const r = E.walk(S, sym, k, unit(sym)); filled.push(...r.filled); dropped.push(...r.dropped); sold.push(...r.sold); };
       const slow = M.steps(sym).length === 1; // one price a day
       if (slow || now - (checkedAt[sym] || 0) > 90e3) {
-        const from = Math.min(...S.lots.filter((l) => l.coin === sym).map((l) => l.checkedTo)), away = now - from;
+        const from = Math.min(...[...S.lots, ...S.orders].filter((l) => l.coin === sym).map((l) => l.checkedTo)), away = now - from;
         // shortcut: a dip inside the first unfinished candle is missed (under a minute if away 11 hours, up to a day if away longer than 6 days). Older than a week there is only one price a day
         const step = slow ? "1d" : away < 700 * MIN ? "1m" : away < 6 * DAY ? "15m" : "1d";
-        const s = S, past = await M.candles(sym, step, 1000, from);
+        const s = S, past = await M.candles(sym, step, 1000, from, true);
         if (S !== s) return; // started again, or changed in another tab, while we waited: the next tick looks again
-        sold.push(...E.autoSell(S, sym, past, unit(sym)));
+        run(past);
       }
       const p = live.p[sym];
-      sold.push(...E.autoSell(S, sym, [{ t: now, T: now, o: p, h: p, l: p }], unit(sym)));
+      run([{ t: now, T: now, o: p, h: p, l: p }]);
       checkedAt[sym] = now;
     }
-    if (S.lots.length) save();
-    if (!sold.length) return;
+    if (S.lots.length || S.orders.length || sold.length || dropped.length) save();
+    for (const l of filled) { done("buy"); toast(`Your order filled: ${rs(l.paid, 0)} of ${what(l)}`); }
+    if (dropped.length) toast(`${plural(dropped.length, "order")} cancelled: not enough cash`);
+    if (!sold.length) { if ((filled.length || dropped.length) && ui.view !== "lab") refresh(); return; }
     done("sell"); save(); render();
     if (!$("dlg").open) soldDialog(sold[sold.length - 1], sold.length);
   }
@@ -164,11 +187,11 @@
   function keepScore() {
     if (!known() || !fresh("BTC")) return;
     const now = Date.now(), gain = E.leagueGain(S, inr);
-    if (now - (S.hist[S.hist.length - 1] || [0])[0] > HOUR) S.hist = [...S.hist, [now, Math.round(total())]].slice(-500); // for the line on the Portfolio page
+    if (now - (S.hist[S.hist.length - 1] || [0])[0] > HOUR) S.hist = [...S.hist, [now, Math.round(total())]].slice(-500); // for the line on the Home page
     if (S.week && E.weekStart(S.week.at) !== E.weekStart(now)) { S.weeks = [...S.weeks, { at: S.week.at, pct: S.week.pct, btc: S.week.btc, played: S.week.played }].slice(-60); S.week = null; }
-    if (!S.week) { S.week = { at: now, gain, worth: total(), btcUsd: live.p.BTC, pct: 0, btc: 0, played: false }; save(); }
+    if (!S.week) { S.week = { at: now, gain, worth: total(), btcUsd: live.p.BTC, px: { ...live.p }, pct: 0, btc: 0, played: false }; save(); }
     const w = S.week;
-    w.pct = (gain - w.gain) / w.worth; w.btc = live.p.BTC / w.btcUsd - 1;
+    Object.assign(w, E.weekResult(w, gain, live.p.BTC));
     w.played = w.played || [...S.lots, ...S.closed].some((l) => l.m !== "india" && (l.sellAt || now) >= w.at);
     const run = E.streak(S.rounds, today()), fresher = E.badges(S, today()).filter((b) => b.got && !S.badges[b.id]);
     if (run > (S.bestStreak || 0)) S.bestStreak = run;
@@ -186,7 +209,7 @@
       autoSize: true, layout: { background: { color: "transparent" }, textColor: C.soft, fontFamily: "Mukta, sans-serif", fontSize: 13 },
       grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } }, rightPriceScale: { borderVisible: false }, crosshair: { mode: 0 },
       timeScale: { borderVisible: false, timeVisible: !!clock, secondsVisible: false, rightOffset: 2, ...(label ? { tickMarkFormatter: (t) => (t < 6 * DAY ? "" : label(t)), rightOffset: 0, shiftVisibleRangeOnNewBar: false } : {}) },
-      localization: { locale: "en-IN", priceFormatter: fy, ...(label ? { timeFormatter: label } : {}) }, handleScroll: { vertTouchDrag: false },
+      localization: { locale: "en-IN", ...(label ? { timeFormatter: label } : {}) }, handleScroll: { vertTouchDrag: false },
     });
     const priceFormat = { type: "custom", formatter: fy, minMove };
     const main = line ? ch.addSeries(LW.LineSeries, { color: C.fg, lineWidth: 2, priceFormat }) : ch.addSeries(LW.CandlestickSeries, { upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false, priceFormat });
@@ -206,43 +229,65 @@
     const i = STEPS.findIndex((x) => !S.done[x[0]]);
     if (i < 0) return "";
     const [, title, text, view] = STEPS[i];
-    return `<div class="step"><div><b>Step ${i + 1} of ${STEPS.length}: ${title}</b><span>${text}</span></div>${view !== "trade" ? `<button class="btn" data-go="${view}" ${view === "coach" ? 'data-at="wipe"' : ""}>Open</button>` : ""}</div>`;
+    return `<div class="step"><div><b>Step ${i + 1} of ${STEPS.length}: ${title}</b><span>${text}</span></div>${view !== ui.view ? `<button class="btn" data-go="${view}" ${view === "coach" ? 'data-at="wipe"' : ""}>Open</button>` : ""}</div>`;
   }
+  const other = (x) => (x.m === "forex" ? x.name : x.pair); // the smaller of its two names
+  const marketRow = (k) => `<button data-coin="${k}" ${pressed(ui.view === "trade" && ui.coin === k)}><span><b>${name(k)}</b><small>${other(LIST[k])}</small></span><span class="num"><b data-px="${k}">…</b><small data-chg="${k}"></small></span></button>`;
   /** The list of everything you can trade, with a filter on top. Used beside the chart and in the box on phones. */
-  const marketBox = () => `<div class="tabs" role="group" aria-label="Which markets">${[["all", "All"], ...Object.entries(M.KINDS)].filter(([k]) => k === "all" || M.of(k).length).map(([k, t]) => `<button data-filter="${k}" ${pressed(ui.filter === k)}>${t}</button>`).join("")}</div>
-    <div class="mlist">${Object.entries(LIST).filter(([, x]) => ui.filter === "all" || x.m === ui.filter).map(([k, x]) => `<button data-coin="${k}" ${pressed(ui.coin === k)}><span><b>${x.pair}</b><small>${x.name}</small></span><span class="num"><b data-px="${k}">…</b><small data-chg="${k}"></small></span></button>`).join("")}</div>`;
+  const marketBox = () => `<div class="tabs" role="group" aria-label="Which markets">${[["all", "All"], ...Object.entries(M.KINDS)].map(([k, t]) => `<button data-filter="${k}" ${pressed(ui.filter === k)}>${t}</button>`).join("")}</div>
+    <div class="mlist">${Object.keys(LIST).filter((k) => ui.filter === "all" || LIST[k].m === ui.filter).map(marketRow).join("")}</div>`;
   function paintPrices() {
     document.querySelectorAll("[data-px]").forEach((el) => { const k = el.dataset.px; if (live.p[k] && live.rate) el.textContent = show(k, live.p[k] * shown(k)); });
     document.querySelectorAll("[data-chg]").forEach((el) => { const ch = live.change[el.dataset.chg]; if (ch !== undefined) { el.textContent = pc(ch); el.className = ch >= 0 ? "up" : "down"; } });
   }
+  const picks = (name, list) => `<div class="picks">${list.map(([v, t]) => `<button data-set="${name}" data-v="${v}" ${pressed(ui[name] == v)}>${t}</button>`).join("")}</div>`;
+  const INDS = { // lines for the chart. own: gets its own strip below the prices
+    a20: { t: "Avg 20", lines: [[C.gold, (c) => Y.avg(c, 20)]] }, a50: { t: "Avg 50", lines: [["#6db7ff", (c) => Y.avg(c, 50)]] },
+    bands: { t: "Bands", lines: [["#c79bff", (c) => Y.band(c, 20, 1)], ["#c79bff", (c) => Y.band(c, 20, -1)]] },
+    rsi: { t: "RSI", own: true, marks: [30, 70], lines: [["#ff9ecb", (c) => Y.rsi(c)]] }, macd: { t: "MACD", own: true, lines: [["#6db7ff", (c) => Y.macd(c)[0]], [C.gold, (c) => Y.macd(c)[1]]] },
+  };
+  const inds = () => (S.pro ? S.inds.filter((k) => INDS[k]) : []);
+  const chartSteps = (sym) => M.steps(sym).filter((k) => S.pro || (k !== "5m" && k !== "4h"));
+  const asLine = () => LIST[ui.coin].daily || (S.pro && ui.kind === "line");
   function tradePage() {
-    const sym = ui.coin, x = LIST[sym], steps = M.steps(sym);
-    const picks = (name, list) => `<div class="picks">${list.map(([v, t]) => `<button data-set="${name}" data-v="${v}" ${pressed(ui[name] == v)}>${t}</button>`).join("")}</div>`;
-    const tag = x.daily ? "One new price each working day. Source: European Central Bank." : `Live prices by Coin Metrics.${x.m === "forex" ? ` ${word("forex", "Is forex legal in India?")}` : ""}`;
-    return `${stepCard()}<div class="strip" role="group" aria-label="Quick switch">${Object.entries(LIST).map(([k, v]) => `<button data-coin="${k}" ${pressed(sym === k)}><b>${v.pair.replace("/INR", v.m === "crypto" ? "" : "/INR")}</b> <span data-chg="${k}"></span></button>`).join("")}</div>
-      <div class="desk"><aside class="mbox" aria-label="Markets">${marketBox()}</aside>
-      <section class="screen"><div class="sym"><button class="symbtn" data-act="pick" aria-label="${x.pair}, ${x.name}. Change market"><b>${x.pair}</b><small>${x.name}</small></button><h1 class="symname">${x.pair}<small>${x.name}</small></h1>
+    const sym = ui.coin, x = LIST[sym], steps = chartSteps(sym), pro = S.pro, on = inds();
+    if (!steps.includes(ui.step)) ui.step = steps[0];
+    const tag = x.daily ? "One new price each working day. Source: European Central Bank." : x.m === "crypto" ? `World price by Coin Metrics, in rupees. ${word("world price", "Not an Indian exchange's price")}` : `Live prices by Coin Metrics${M.closed(sym, Date.now()) ? ", but forex is closed for the weekend" : ""}. ${word("forex", "Is forex legal in India?")}`;
+    return `${pro ? "" : stepCard()}<div class="strip" role="group" aria-label="Quick switch">${Object.keys(LIST).map((k) => `<button data-coin="${k}" ${pressed(sym === k)}><b>${name(k)}</b> <span data-chg="${k}"></span></button>`).join("")}</div>
+      <div class="desk${pro ? " pro" : ""}"><aside class="mbox" aria-label="Markets">${marketBox()}</aside>
+      <section class="screen"><div class="sym"><button class="symbtn" data-act="pick" aria-label="${name(sym)}, ${other(x)}. Change market"><b>${name(sym)}</b><small>${other(x)}</small></button><h1 class="symname">${name(sym)}<small>${other(x)}</small></h1>
           <div class="px"><b class="num" id="price">…</b><span id="chg"></span></div></div>
         <div class="tools"><div class="tabs" role="group" aria-label="Time for one candle">${steps.map((k) => `<button data-step="${k}" ${pressed(ui.step === k)}>${STEP_NAMES[k]}</button>`).join("")}</div>
-          <div class="tabs" role="group" aria-label="Chart style">${x.daily ? "" : `<button data-kind="${ui.kind === "line" ? "candles" : "line"}" ${pressed(ui.kind === "line")}>Line</button>`}<button data-act="avg" ${pressed(ui.avg)}>Avg</button></div></div>
-        <div class="canvas"><div class="pens" id="pens" role="group" aria-label="Drawing tools">${pens()}</div><figure class="chart" id="chart" tabindex="0" role="img"><div class="wait">Loading the chart…</div></figure></div>
-        <div class="penbar" id="penbar" role="status"></div>
-        <p class="ohlc num" id="ohlc" aria-live="off"></p>
-        <p class="tag">${tag}${x.daily ? "" : ` ${word("candle", "How to read a candle")}`}${ui.avg ? ` ${word("average", "What's the yellow line?")}` : ""}</p>
+          <button class="protoggle" data-act="pro" role="switch" aria-checked="${!!pro}"><i></i>Pro tools</button></div>
+        ${pro ? `<div class="tabs inds" role="group" aria-label="Lines on the chart">${x.daily ? "" : `<button data-kind="${ui.kind === "line" ? "candles" : "line"}" ${pressed(ui.kind === "line")}>Line</button>`}${Object.entries(INDS).map(([k, v]) => `<button data-ind="${k}" ${pressed(on.includes(k))}>${v.t}</button>`).join("")}</div>` : ""}
+        <div class="canvas">${pro ? `<div class="pens" id="pens" role="group" aria-label="Drawing tools">${pens()}</div>` : ""}<figure class="chart" id="chart" tabindex="0" role="img" ${on.some((k) => INDS[k].own) ? `style="--more:${on.filter((k) => INDS[k].own).length * 110}px"` : ""}><div class="wait">Loading the chart…</div></figure></div>
+        ${pro ? `<div class="penbar" id="penbar" role="status"></div>` : ""}<p class="ohlc num" id="ohlc" aria-live="off"></p>
+        <p class="tag">${tag}${x.daily ? "" : ` ${word("candle", "How to read a candle")}`}${[["a20", "average", "Average lines"], ["bands", "bands", "Bands"], ["rsi", "rsi", "RSI"], ["macd", "macd", "MACD"]].filter(([k]) => on.includes(k)).map(([, w, t]) => ` ${word(w, t)}`).join("")}</p>
         <p class="mood" id="mood"></p><p class="quiet">${x.about}</p><button class="btn small" data-act="tolab" style="margin-top:10px">Test a strategy on ${name(sym)}</button></section>
-      <section class="bill" aria-label="Buy"><h2>Buy ${name(sym)}</h2><p class="have">You have <b class="num">${rs(S.cash)}</b> in cash</p>
+      <section class="bill" id="ticket" aria-label="Buy">${ticket()}</section>
+      <section class="own"><h2>What you own</h2><div id="owned"></div></section></div>
+      <div class="dock" id="dock"><button class="go" data-act="toslip">${pro ? "Trade" : "Buy"} ${name(sym)}</button><button class="go alt" id="docksell" hidden>Sell</button></div>`;
+  }
+  /** What the slip is set to. at: the price it would happen at, in the market's own money. */
+  function wish() {
+    const sym = ui.coin, side = S.pro && ui.side ? "short" : undefined, later = !!(S.pro && ui.when), now = live.p[sym], at = later ? typed(ui.at, 6) / shown(sym) : now;
+    return { sym, side, later, now, at, p: at * unit(sym), dir: side ? -1 : 1 };
+  }
+  function ticket() {
+    const sym = ui.coin, x = LIST[sym], fx = x.m === "forex", pro = S.pro, short = pro && ui.side === "short", own = (k, label) => (pro ? `<label class="lim">or <input inputmode="decimal" data-pct="${k}" value="${+ui[k] || ""}" placeholder="off" aria-label="${label}, in percent">%</label>` : "");
+    return `<h2>${short ? "Short" : "Buy"} ${name(sym)}</h2><p class="have">You have <b class="num">${rs(S.cash)}</b> in cash</p>
+        ${pro ? `<span class="field">Which way? ${word("short", "How a short works")}</span>${picks("side", [["", "Buy, it will rise"], ["short", "Short, it will fall"]])}<span class="field">When?</span>${picks("when", [["", "Now"], ["at", "At my price"]])}
+        ${ui.when ? `<label class="field" for="at">Wait until ${name(sym)} is at (${word("own price", "how it works")})</label><div class="amount"><span>${sym === "USDINR" || !fx ? "₹" : ""}</span><input id="at" inputmode="decimal" autocomplete="off" value="${typed(ui.at, 6) || ""}"></div>` : ""}` : ""}
         <label class="field" for="amount">How much money?</label>
-        <div class="amount"><span>₹</span><input id="amount" inputmode="numeric" autocomplete="off" value="${ui.amount || ""}"></div>
+        <div class="amount"><span>₹</span><input id="amount" inputmode="decimal" autocomplete="off" value="${ui.amount || ""}"></div>
         <div class="picks" id="quick"></div>
-        <span class="field">Sell by itself if it falls (${word("safety sell")})</span>${picks("stop", x.m === "forex" ? [[1, "1%"], [2, "2%"], [5, "5%"], [0, "Never"]] : [[5, "5%"], [10, "10%"], [20, "20%"], [0, "Never"]])}
+        <span class="field">${short ? "Close by itself if it rises" : "Sell by itself if it falls"} (${word("safety sell")})</span>${picks("stop", fx ? [[1, "1%"], [2, "2%"], [5, "5%"], [0, "Never"]] : [[5, "5%"], [10, "10%"], [20, "20%"], [0, "Never"]])}${own("stop", "Safety sell")}
+        ${pro ? `<label class="check"><input type="checkbox" id="trail" ${ui.trail ? "checked" : ""}> Let it follow the price</label> ${word("trailing", "What's that?")}` : ""}
         <div class="truth" id="truth"></div>
         <p class="error" id="error" role="alert"></p><button class="go" id="buy" data-act="buy">Buy</button>
         <details id="more" ${ui.more ? "open" : ""}><summary>Full bill, goal and reason</summary><dl class="rows" id="bill"></dl>
-          <span class="field">Sell by itself if it rises (${word("goal sell")})</span>${picks("target", x.m === "forex" ? [[2, "2%"], [5, "5%"], [0, "Never"]] : [[10, "10%"], [25, "25%"], [0, "Never"]])}
-          <label class="field" for="reason">Why are you buying?</label><select id="reason">${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${ui.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></details>
-      </section>
-      <section class="own"><h2>What you own</h2><div id="owned"></div></section></div>
-      <div class="dock" id="dock"><button class="go" data-act="toslip">Buy ${name(sym)}</button><button class="go alt" id="docksell" hidden>Sell</button></div>`;
+          <span class="field">${short ? "Close by itself if it falls" : "Sell by itself if it rises"} (${word("goal sell")})</span>${picks("target", fx ? [[2, "2%"], [5, "5%"], [0, "Never"]] : [[10, "10%"], [25, "25%"], [0, "Never"]])}${own("target", "Goal sell")}
+          <label class="field" for="reason">Why ${short ? "do you think it falls" : "are you buying"}?</label><select id="reason">${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${ui.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></details>`;
   }
   let desk = null; // the chart on screen now
   // ---- drawing on it (draw.js): shapes are saved for each market
@@ -268,11 +313,11 @@
   const chartTime = (sym, step) => { const zone = new Date().getTimezoneOffset() * -60; return (t) => (clocked(step) ? t / 1000 + zone : Math.floor((t) / DAY) * 86400); };
   const finest = (x) => 10 ** Math.min(0, Math.floor(Math.log10(x)) - 4); // the smallest price step worth showing
   async function drawChart() {
-    const el = $("chart"), sym = ui.coin, step = ui.step, line = ui.kind === "line" || LIST[sym].daily, key = [sym, step, line, ui.avg].join();
+    const el = $("chart"), sym = ui.coin, step = ui.step, line = asLine(), on = inds(), key = [sym, step, line, S.pro, on].join();
     if (!el) return;
     try {
       const k = await M.candles(sym, step, 500);
-      if ($("chart") !== el || !live.rate || key !== [ui.coin, ui.step, ui.kind === "line" || LIST[ui.coin].daily, ui.avg].join()) return;
+      if ($("chart") !== el || !live.rate || key !== [ui.coin, ui.step, asLine(), S.pro, inds()].join()) return;
       const f = shown(sym), time = chartTime(sym, step);
       const data = k.map((c) => ({ t: c.t, time: time(c.t), open: c.o * f, high: c.h * f, low: c.l * f, close: c.c * f, value: c.c * f }));
       const isNew = desk?.el !== el;
@@ -280,20 +325,26 @@
         desk?.ch.remove();
         desk = board(el, { fy: (x) => show(sym, x), minMove: finest(data[data.length - 1].close), line, clock: clocked(step) });
         const d0 = desk;
-        desk.pen = D.attach({ el, ch: desk.ch, main: desk.main, size: M.STEPS[step] * MIN, data: () => d0.data || [], scale: () => shown(sym), fmt: (p) => show(sym, p * shown(sym)), get: () => S.marks[sym] || [], set: (list) => setMarks(sym, list), say: penSay, ask: askNote });
+        if (S.pro) desk.pen = D.attach({ el, ch: desk.ch, main: desk.main, size: M.STEPS[step] * MIN, data: () => d0.data || [], scale: () => shown(sym), fmt: (p) => show(sym, p * shown(sym)), get: () => S.marks[sym] || [], set: (list) => setMarks(sym, list), say: penSay, ask: askNote });
         penSay(null);
-        if (ui.avg) desk.avg = desk.ch.addSeries(LW.LineSeries, { color: C.gold, lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
+        let pane = 0;
+        desk.lines = on.flatMap((k) => { // each line with the sum that fills it
+          const { own, marks = [], lines } = INDS[k], at = own ? ++pane : 0, priceFormat = { type: "custom", minMove: 1e-6, formatter: k === "rsi" ? (v) => v.toFixed(0) : own ? (v) => (+v.toPrecision(3)).toLocaleString("en-IN", { maximumFractionDigits: 6 }) : (v) => show(sym, v) };
+          return lines.map(([color, make], i) => { const s = d0.ch.addSeries(LW.LineSeries, { color, lineWidth: 2, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false, priceFormat }, at); if (!i) marks.forEach((price) => s.createPriceLine({ price, color: C.soft, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" })); return [s, make]; });
+        });
+        d0.ch.panes().forEach((p, i, all) => p.setStretchFactor(i ? 1 : Math.max(2, ($("chart").clientHeight - 110 * (all.length - 1)) / 110)));
         desk.ch.subscribeCrosshairMove((e) => { const i = e.time === undefined ? -1 : desk.data.findIndex((d) => d.time === e.time); readCandle(i < 0 ? desk.data.length - 1 : i); });
         let at = null;
-        el.onkeydown = (e) => { if (d0.pen.key(e.key, at ?? d0.data.length - 1)) return e.preventDefault(); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); at = Math.min(desk.data.length - 1, Math.max(0, (at ?? desk.data.length) + d)); desk.ch.setCrosshairPosition(desk.data[at].close, desk.data[at].time, desk.main); readCandle(at); };
+        el.onkeydown = (e) => { if (d0.pen?.key(e.key, at ?? d0.data.length - 1)) return e.preventDefault(); const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault(); at = Math.min(desk.data.length - 1, Math.max(0, (at ?? desk.data.length) + d)); desk.ch.setCrosshairPosition(desk.data[at].close, desk.data[at].time, desk.main); readCandle(at); };
       }
       Object.assign(desk, { data, sym, at: Date.now() });
       desk.main.setData(data);
-      desk.avg?.setData(data.slice(19).map((d, i) => ({ time: d.time, value: data.slice(i, i + 20).reduce((a, b) => a + b.close, 0) / 20 })));
+      const closes = data.map((d) => d.close);
+      for (const [s, make] of desk.lines) s.setData(make(closes).map((value, i) => ({ time: data[i].time, value })).filter((d) => !Number.isNaN(d.value)));
       if (isNew) desk.ch.timeScale().setVisibleLogicalRange({ from: data.length - Math.min(data.length, Math.round(el.clientWidth / 7)), to: data.length + 2 });
       markLots(); readCandle(data.length - 1);
       const last = data[data.length - 1];
-      el.setAttribute("aria-label", `${name(sym)} price chart, now ${show(sym, last.close)}. Use the left and right arrow keys to read it. With a drawing tool picked, press Enter to place a point.`);
+      el.setAttribute("aria-label", `${name(sym)} price chart, now ${show(sym, last.close)}. Use the left and right arrow keys to read it. ${S.pro ? "With a drawing tool picked, press Enter to place a point." : ""}`);
     } catch { if ($("chart") === el && !(desk?.el === el)) el.innerHTML = `<div class="wait"><p>The chart didn't load. Check your internet.<br><button class="btn" data-act="redraw" style="margin-top:10px">Try again</button></p></div>`; }
   }
   function readCandle(i) {
@@ -303,8 +354,9 @@
     $("ohlc").innerHTML = (LIST[desk.sym].daily ? "" : `<span>Open ${f(d.open)}</span><span>High ${f(d.high)}</span><span>Low ${f(d.low)}</span>`) + `<span>Close ${f(d.close)}</span>${pcs(ch)}`;
   }
   function markLots() {
-    const f = shown(desk.sym), l = S.lots.filter((x) => x.coin === desk.sym).pop();
-    desk.mark(l ? [[l.buyUsd * f, "You bought", C.gold], ...(l.stopUsd ? [[l.stopUsd * f, "Safety sell", C.down]] : []), ...(l.targetUsd ? [[l.targetUsd * f, "Goal sell", C.up]] : [])] : []);
+    const f = shown(desk.sym), l = S.lots.filter((x) => x.coin === desk.sym).pop(), s = l && E.RULES[l.m || "crypto"].spread;
+    desk.mark([...(l ? [[l.buyUsd * (l.side ? 1 - s : 1 + s) * f, l.side ? "You shorted" : "You bought", C.gold], ...(l.stopUsd ? [[l.stopUsd * f, "Safety sell", C.down]] : []), ...(l.targetUsd ? [[l.targetUsd * f, "Goal sell", C.up]] : [])] : []),
+      ...S.orders.filter((o) => o.coin === desk.sym).map((o) => [o.at * f, o.side ? "Short order" : "Buy order", C.soft])]);
   }
   function refreshTrade() {
     const sym = ui.coin, x = LIST[sym], p = inr(sym), ch = live.change[sym], st = stats[sym];
@@ -321,19 +373,22 @@
         if (d.close !== v) { d.close = d.value = v; d.high = Math.max(d.high, v); d.low = Math.min(d.low, v); desk.main.update(d); }
       }
     }
-    const cash = Math.floor(S.cash), b = $("buy");
-    const quick = [...[500, 1000, 2500].filter((v) => v < cash).map((v) => [v, rs(v, 0)]), ...(cash >= 100 ? [[cash, "All"]] : [])];
-    const html = quick.map(([v, t]) => `<button data-amount="${v}" ${pressed(ui.amount === v)}>${t}</button>`).join("");
-    if ($("quick").innerHTML !== html) $("quick").innerHTML = html;
-    const q = p ? E.quoteBuy(ui.amount || 0, p, x.m) : null, ok = p && ui.amount >= 100 && ui.amount <= S.cash && q.qty > 0;
-    b.disabled = !ok || !fresh(sym);
-    b.textContent = !p || !fresh(sym) ? "Waiting for a price…" : S.cash < 100 ? "No cash left: sell something first" : ui.amount > S.cash ? `You have ${rs(S.cash)} in cash` : !(ui.amount >= 100) ? "Type ₹100 or more" : `Buy ${rs(ui.amount, 0)} of ${x.pair.replace("/INR", x.daily ? "/INR" : "")}`;
+    const cash = Math.floor(S.cash), b = $("buy"), w = wish(), all = known() ? total() : 0;
+    const risk = S.pro && all && ui.stop > 0 ? Math.floor(Math.min(cash, E.sizeFor(all * 0.01, +ui.stop, x.m, w.side))) : 0;
+    const quick = [...[500, 1000, 2500].filter((v) => v < cash).map((v) => [v, rs(v, 0)]), ...(cash >= 100 ? [[cash, "All"]] : []), ...(risk >= 100 ? [[risk, "Risk 1%"]] : [])];
+    const html = quick.map(([v, t]) => `<button data-amount="${v}" ${pressed(ui.amount === v)}>${t}</button>`).join("") + (risk >= 100 ? word("risk 1%", "What's Risk 1%?") : "");
+    if ($("quick").dataset.h !== html) { const at = [...$("quick").children].indexOf(document.activeElement); $("quick").innerHTML = html; $("quick").dataset.h = html; if (at >= 0) $("quick").children[at]?.focus(); } // keyboard users keep their place
+    const near = !w.later || (w.at > w.now / 10 && w.at < w.now * 10), q = w.p > 0 && near ? E.quoteBuy(ui.amount || 0, w.p, x.m, w.side) : null, most = w.side ? 90 : 1000, bad = !(ui.stop <= 90) ? "Safety sell: type a number up to 90" : !(ui.target <= most) ? `Goal sell: type a number up to ${most}` : "", ok = q && !bad && ui.amount >= 100 && ui.amount <= S.cash && q.qty > 0;
+    for (const el of document.querySelectorAll("[data-pct]")) el.setAttribute("aria-invalid", !(ui[el.dataset.pct] <= (el.dataset.pct === "stop" ? 90 : most)));
+    const ready = fresh(sym) || (w.later && w.now > 0 && M.closed(sym, Date.now())); // an order can be placed while the market rests
+    b.disabled = !ok || !ready;
+    b.textContent = !ready ? noPrice(sym) : S.cash < 100 ? "No cash left: sell something first" : Number.isNaN(ui.amount) ? "Type a plain number, like 500 or 250.50" : ui.amount > S.cash ? `You have ${rs(S.cash)} in cash` : !(ui.amount >= 100) ? "Type ₹100 or more" : !q ? "Type the price to wait for" : bad ? bad : `${w.side ? "Short" : "Buy"} ${rs(ui.amount, ui.amount % 1 ? 2 : 0)} of ${name(sym)}${w.later ? " at my price" : ""}`;
     $("bill").hidden = $("truth").hidden = !ok;
     if (ok) {
-      const lot = { ...q, paid: q.amount }, up = x.m === "forex" ? 0.01 : 0.1, keep = E.quoteSell(lot, p * (1 + up), S.shareGain).keep, row = (a, v) => `<div><dt>${a}</dt><dd>${v}</dd></div>`;
-      $("truth").innerHTML = x.m === "forex" ? `<b>If it rises 1%, you gain ${rs(keep)}.</b>Currencies move slowly. That's why people borrow to trade them, and why many lose everything.` : `<b>If it rises 10%, you keep ${rs(keep)}, not ${rs(q.cost * up)}.</b>${word("fee", "Fees")} and ${word("tax")} take the rest.`;
-      $("bill").innerHTML = row(`${word("fee", "Fee")} and charges to buy`, rs(q.fee)) + row(`${word("spread", "Spread")}, each way`, pct(E.RULES[x.m].spread, 2)) + (x.m === "forex" ? "" : row(`${x.name} you get`, qty(q.qty))) + row("It must rise this much before you're ahead", pct(E.breakEven(lot) / p - 1, 2)) +
-        (st ? row("On a usual day you'd go up or down about", rs(q.amount * st.usual)) + row(`On its worst day in a year (${date((st.worst.t))}) you'd have lost`, rs(-q.amount * st.worst.m)) : "");
+      const lot = { ...q, paid: q.amount }, fx = x.m === "forex", up = fx ? 0.01 : 0.1, keepAt = (move) => E.quoteSell(lot, w.p * (1 + w.dir * move), S.shareGain).keep, keep = keepAt(up), row = (a, v) => `<div><dt>${a}</dt><dd>${v}</dd></div>`, moves = w.side ? "falls" : "rises", part = all ? ui.amount / all : 0;
+      $("truth").innerHTML = (fx ? `<b>If it ${moves} 1%, you gain ${rs(keep)}.</b>Currencies move slowly. That's why people borrow to trade them, and why many lose everything.` : `<b>If it ${moves} 10%, you keep ${rs(keep)}, not ${rs(q.cost * up)}.</b>${word("fee", "Fees")} and ${word("tax")} take the rest.`) + (ui.stop > 0 ? ` If your safety sell is reached, you lose about ${rs(-keepAt(-ui.stop / 100))}.` : "") + (part > 0.5 ? `<p><b>This puts ${pct(part, 0)} of your money in one trade.</b></p>` : "");
+      $("bill").innerHTML = row(`${word("fee", "Fee")} and charges to buy`, rs(q.fee)) + row(`${word("spread", "Spread")}, each way`, pct(E.RULES[x.m].spread, 2)) + (fx || w.side ? "" : row(`${x.name} you get`, qty(q.qty))) + row(`It must ${w.side ? "fall" : "rise"} this much before you're ahead`, pct(E.breakEven(lot) / w.p - 1, 2)) +
+        (st ? row("On a usual day you'd go up or down about", rs(q.amount * st.usual)) + (w.side ? "" : row(`On its worst day in a year (${date(st.worst.t)}) you'd have lost`, rs(-q.amount * st.worst.m))) : "");
     }
     const mine = S.lots.filter((l) => l.coin === sym).pop();
     $("docksell").hidden = !mine; if (mine) $("docksell").dataset.sell = mine.id;
@@ -341,10 +396,18 @@
   }
   const slipSeen = new IntersectionObserver((list) => { if ($("dock")) $("dock").hidden = list[list.length - 1].isIntersecting; });
   function refreshOwned() {
-    $("owned").innerHTML = S.lots.length ? `<ul class="list">${S.lots.map((l) => {
-      const p = inr(l.coin), k = p && live.rate ? E.quoteSell(l, p, S.shareGain).keep : null, f = LIST[l.coin] ? (v) => show(l.coin, v * shown(l.coin)) : rs, auto = [l.stopUsd && `sells if it falls to ${f(l.stopUsd)}`, l.targetUsd && `sells if it rises to ${f(l.targetUsd)}`].filter(Boolean).join(", ");
-      return `<li><div><b>${name(l.coin)}</b> <span class="kind">${M.KINDS[l.m || "crypto"]}</span><br><span class="quiet">${rs(l.paid)} put in ${ago(Date.now() - l.buyAt)} ago. ${auto ? auto[0].toUpperCase() + auto.slice(1) : "No safety sell"}.</span></div><div>${k === null ? "" : `<b>${signed(k)}</b> <small>${pcs(k / l.paid)}</small><br>`}<button class="btn small" data-sell="${l.id}">Sell</button></div></li>`;
-    }).join("")}</ul><p class="quiet" style="margin-top:8px">What you'd gain or lose if you sold now, after fees and tax.</p>` : `<p class="empty">Nothing yet. Your first buy will show up here, with what you'd really keep if you sold it.</p>`;
+    const at = (sym, v) => show(sym, v * shown(sym));
+    const html = (S.lots.length ? `<ul class="list">${S.lots.map((l) => {
+      const p = inr(l.coin), k = p && live.rate ? E.quoteSell(l, p, S.shareGain).keep : null, up = "rises to", down = "falls to", [bad, good] = l.side ? [up, down] : [down, up], act = l.side ? "Closes" : "Sells";
+      const auto = [l.stopUsd && `if it ${bad} ${at(l.coin, l.stopUsd)}${l.trail ? " (follows the price)" : ""}`, l.targetUsd && `if it ${good} ${at(l.coin, l.targetUsd)}`].filter(Boolean).join(" or ");
+      return `<li><div><b>${what(l)}</b> <span class="kind">${M.KINDS[l.m || "crypto"]}</span><br><span class="quiet">${rs(l.paid)} put in ${ago(Date.now() - l.buyAt)} ago. ${auto ? `${act} ${auto}.` : "No safety sell."} <button class="word" data-edit="${l.id}" aria-label="Change the safety and goal sell of ${what(l)}">Change</button></span></div><div>${k === null ? "" : `<b>${signed(k)}</b><br><small>${pcs(k / l.paid)}</small><br>`}<button class="btn small" data-sell="${l.id}">${l.side ? "Close" : "Sell"}</button></div></li>`;
+    }).join("")}</ul><p class="quiet" style="margin-top:8px">What you'd gain or lose if you sold now, after fees and tax${S.lots.some((l) => l.m === "forex") ? " (forex tax isn't counted)" : ""}.</p>` : `<p class="empty">Nothing yet. Your first buy will show up here, with what you'd really keep if you sold it.</p>`) +
+      (S.orders.length ? `<h3 style="margin-top:22px">Waiting orders</h3><ul class="list">${S.orders.map((o) => `<li><div><b>${o.side ? "Short" : "Buy"} ${rs(o.amount, o.amount % 1 ? 2 : 0)} of ${name(o.coin)}</b><br><span class="quiet">When it ${o.above ? "rises" : "falls"} to ${at(o.coin, o.at)}. The money is taken then.</span></div><div><button class="btn small" data-cancel="${o.id}">Cancel</button></div></li>`).join("")}</ul>` : "");
+    if ($("owned").dataset.h !== html) {
+      const on = $("owned").contains(document.activeElement) && document.activeElement.dataset, k = on && ["sell", "edit", "cancel"].find((x) => on[x]);
+      $("owned").innerHTML = html; $("owned").dataset.h = html;
+      if (k) $("owned").querySelector(`[data-${k}="${on[k]}"]`)?.focus();
+    }
   }
 
   // ------------------------------------------------------------------ page: strategy (its sums are in strategy.js)
@@ -374,7 +437,7 @@
       ${n.length ? `<div class="nums">${n.map((v, j) => { const bits = Y.RULES[r].text.split("#"); return `<label>${j ? "" : bits[0].trim().split(" ").slice(-2).join(" ")} <input inputmode="decimal" data-num="${side}.${i}.${j}" value="${v}" aria-label="Number ${j + 1} in: ${Y.RULES[r].text.replace(/#/g, "…")}"> ${bits[j + 1].trim()}</label>`; }).join("")}</div>` : ""}</li>`).join("");
     const limit = (k, before, after) => `<label class="lim">${before}<input inputmode="decimal" data-lim="${k}" value="${p[k] || ""}" placeholder="off">${after}</label>`;
     return `<h2>Your rules</h2><div class="picks">${STARTERS.map((x, i) => `<button data-plan="s${i}" ${pressed(x.name === p.name)}>${x.name}</button>`).join("")}${S.plans.map((x, i) => `<button data-plan="p${i}" ${pressed(i === saved)}>${x.name}</button>`).join("")}</div>
-      <div class="pair"><label class="field">Market<select data-lab="coin">${Object.entries(LIST).map(([k, x]) => opt(k, x.pair, k === p.coin)).join("")}</select></label><label class="field">Each candle<select data-lab="step">${testSteps(p.coin).map((k) => opt(k, { "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week" }[k], k === p.step)).join("")}</select></label></div>
+      <div class="pair"><label class="field">Market<select data-lab="coin">${Object.entries(LIST).map(([k, x]) => opt(k, name(k), k === p.coin)).join("")}</select></label><label class="field">Each candle<select data-lab="step">${testSteps(p.coin).map((k) => opt(k, { "5m": "5 minutes", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day", "1w": "1 week" }[k], k === p.step)).join("")}</select></label></div>
       <span class="field">Buy when${p.buy.length > 1 ? " all of these are true" : ""}</span><ul class="rules">${rules("buy")}</ul>${p.buy.length < 4 ? `<button class="word" data-add="buy">Add a buy rule</button>` : ""}
       <span class="field">Sell when${p.sell.length > 1 ? " any of these is true" : ""}</span><ul class="rules">${rules("sell")}</ul>${p.sell.length < 4 ? `<button class="word" data-add="sell">Add a sell rule</button>` : ""}
       <span class="field">Also sell</span>${limit("stop", "if it falls ", "%")}${limit("target", "if it rises ", "%")}${limit("hold", "after ", "candles")}
@@ -427,13 +490,13 @@
   function showResult() {
     clearLab();
     if (!lab || !LIST[lab.plan.coin]) { $("result").innerHTML = `<p class="empty" style="margin-top:20px">Pick an example or write your own rules, then tap "Test it on old prices". You'll see every buy and sell on the chart, and whether the result could just be luck.</p>`; return; }
-    const { plan: p, k, r, odds } = lab, sym = p.coin, n = r.trades.length, day = (t) => date((t)), fd = r.money * (1 + (E.FD * (r.to - r.from)) / (365 * DAY));
+    const { plan: p, k, r, odds } = lab, sym = p.coin, n = r.trades.length, day = (t) => date((t)), span = (r.to - r.from) / DAY, won = r.end > r.hold && r.end > r.money, fd = r.money * (1 + (E.FD * (r.to - r.from)) / (365 * DAY));
     const race = [["Your strategy", r.end, "you"], [`Buying ${name(sym)} once and holding`, r.hold, ""], [word("fd", "Fixed deposit"), fd, ""]].sort((a, b) => b[1] - a[1]);
     const ahead = r.thirds.filter((x) => x.me > x.hold).length, beat = odds ? Math.round(odds.beat * 100) : 0;
     const checks = [
-      [n >= 30, `${n} ${n === 1 ? "trade" : "trades"}`, n >= 30 ? "Enough to say something." : "Too few to prove anything. Aim for 30 or more."],
+      [n >= 30 && span >= 90, `${plural(n, "trade")} in ${span > 730 ? Math.round(span / 365) + " years" : ago(span * DAY)}`, n < 30 ? "Too few to prove anything. Aim for 30 or more." : span < 90 ? "Enough trades, but one short stretch of time proves nothing. Try 1-day candles, which go back years." : "Enough to say something."],
       [beat >= 95, `Better than ${beat}% of random timing`, beat >= 95 ? "That's hard to do by luck alone." : "The same number of buys at random moments could easily have done this."],
-      [r.end > r.hold, r.end > r.hold ? `${rs(r.end - r.hold)} ahead of holding` : `${rs(r.hold - r.end)} behind holding`, r.end > r.hold ? "The work paid off compared with doing nothing." : "Buying once and doing nothing would have been better."],
+      [won, r.end > r.hold ? `${rs(r.end - r.hold)} ahead of holding` : `${rs(r.hold - r.end)} behind holding`, won ? "The work paid off compared with doing nothing." : r.end > r.hold ? "It lost less than holding, but it still lost money." : "Buying once and doing nothing would have been better."],
       [ahead === 3, `Ahead of holding in ${ahead} of 3 stretches of time`, r.thirds.map((x) => `${day(x.from)} to ${day(x.to)}: ${pc(x.me, 0)}, holding ${pc(x.hold, 0)}.`).join("<br>")],
     ], failed = checks.filter((c) => !c[0]).length;
     const lines = [...new Map([...p.buy, ...p.sell].filter(([q]) => Y.RULES[q].line).map(([q, ...a]) => Y.RULES[q].line(k.map((c) => c.c), ...a))).entries()].slice(0, 4), tints = [C.gold, "#6db7ff", "#c79bff", "#ff9ecb"];
@@ -444,11 +507,11 @@
       <section><h2>${!n ? "Nothing to judge yet" : failed ? `Not proven: it missed ${failed} of 4 checks` : "It passed all 4 checks"}</h2>${failed ? "" : `<p class="lead">Good sign, but old prices prove nothing about new ones. Run it on new prices before you believe it.</p>`}
         ${n ? checks.map(([ok, t, x]) => `<div class="note"><h3 data-mark="${ok ? "✓" : "✕"}">${t}</h3><p>${x}</p></div>`).join("") : `<p class="lead">Loosen a rule or try another market.</p>`}
         ${S.tries >= 10 ? `<p class="lead">You've run ${S.tries} tests so far. The more versions you try, the more likely one looks good by luck.</p>` : ""}
-        <div class="controls"><button class="go" data-act="runplan">Run it on new prices</button><button class="go alt" data-act="everywhere" id="evbtn">Test it on every market</button></div><div id="every">${lab.all || ""}</div></section>
+        <div class="controls"><button class="go${failed || !n ? " alt" : ""}" data-act="runplan">Run it on new prices</button><button class="go alt" data-act="everywhere" id="evbtn">Test it on every market</button></div><div id="every">${lab.all || ""}</div></section>
       <section><h2>Every buy and sell</h2><p class="tag"><span style="color:${C.gold}">▲</span> buy <span style="margin-left:10px">▼</span> sell${lines.map(([t], i) => `<span style="margin-left:14px;color:${tints[i]}">${t}</span>`).join("")}</p><figure class="chart" id="labchart" role="img" aria-label="Price chart with ${n} buys and their sells. They are listed below."></figure></section>
       <section><h2>Your money along the way</h2><p class="tag"><span style="color:${C.gold}">Your strategy</span><span style="margin-left:14px">Holding</span></p><figure class="chart low" id="labmoney" role="img" aria-label="Your strategy ended at ${rs(r.end, 0)}, holding at ${rs(r.hold, 0)}."></figure>
         <dl class="tiles"><div><dt>Winning trades</dt><dd>${r.won} of ${n}</dd></div><div><dt>${word("worst fall", "Biggest fall")}</dt><dd>${pct(r.fall, 0)}</dd></div><div><dt>Holding's biggest fall</dt><dd>${pct(r.holdFall, 0)}</dd></div>${wins.length ? `<div><dt>Typical win</dt><dd>${pc(E.median(wins))}</dd></div>` : ""}${losses.length ? `<div><dt>Typical loss</dt><dd>${pc(E.median(losses))}</dd></div>` : ""}</dl></section>
-      ${n ? `<section><h2>${n > 20 ? "Last 20 trades" : "All trades"}</h2>${tradeRows(r.trades.slice(-20), sym)}</section>` : ""}
+      ${n ? `<section><h2>${n > 20 ? "Last 20 trades" : "All trades"}</h2>${tradeRows(r.trades.slice(-20), sym, p.step)}</section>` : ""}
       <p class="quiet" style="margin-top:20px">Each buy uses all the money and happens at the next candle's opening price. If one candle touches both the fall and the rise limit, the fall counts. No borrowing and no betting on falls. Practice, not advice.</p>`;
     const time = chartTime(sym, p.step), f = shown(sym), num = (x) => show(sym, x), a = board($("labchart"), { fy: num, minMove: finest(k[k.length - 1].c * f), line: LIST[sym].daily, clock: clocked(p.step) });
     a.main.setData(k.map((c) => ({ time: time(c.t), open: c.o * f, high: c.h * f, low: c.l * f, close: c.c * f, value: c.c * f })));
@@ -462,14 +525,15 @@
     b.ch.timeScale().fitContent();
     labCharts = [a, b];
   }
-  const tradeRows = (list, sym) => `<ul class="list">${[...list].reverse().map((t) => `<li><div><b>${date((t.at))}</b> to ${date((t.out))}<br><span class="quiet">${show(sym, t.buy * shown(sym))} to ${show(sym, t.sell * shown(sym))}. ${{ rule: "Sold by your rule", safety: "Fell to your limit", goal: "Rose to your limit", end: "Still open at the end" }[t.how]}.</span></div><div><b>${signed(t.keep)}</b><br><small>${pcs(t.keep / t.paid)}</small></div></li>`).join("")}</ul>`;
+  const moment = (t) => new Date(t).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  const tradeRows = (list, sym, step) => `<ul class="list">${[...list].reverse().map((t) => `<li><div><b>${(clocked(step) ? moment : date)(t.at)}</b> to ${(clocked(step) ? moment : date)(t.out)}<br><span class="quiet">${show(sym, t.buy * shown(sym))} to ${show(sym, t.sell * shown(sym))}. ${{ rule: "Sold by your rule", safety: "Fell to your limit", goal: "Rose to your limit", end: "Still open at the end" }[t.how]}.</span></div><div><b>${signed(t.keep)}</b><br><small>${pcs(t.keep / t.paid)}</small></div></li>`).join("")}</ul>`;
   /** The same rules on everything else: a real idea usually works in more than one place. */
   async function everywhere(btn) {
     const mine = lab, { plan: p } = mine;
     btn.disabled = true; btn.textContent = "Testing…";
     const syms = Object.keys(LIST).filter((s) => testSteps(s).includes(p.step)), rows = (await Promise.allSettled(syms.map(async (s) => [s, Y.test(p, LIST[s].m, (await M.history(s, p.step)).filter((c) => c.T <= Date.now()))]))).filter((x) => x.status === "fulfilled" && x.value[1]).map((x) => x.value);
     const won = rows.filter(([, r]) => r.end > r.money).length, beat = rows.filter(([, r]) => r.end > r.hold).length;
-    mine.all = rows.length ? `<h3 style="margin-top:22px">It made money in ${won} of ${rows.length} markets and beat holding in ${beat}</h3><p class="lead">A real idea usually works in more than one place.</p><ul class="list">${rows.map(([s, r]) => `<li><div><b>${name(s)}</b><br><span class="quiet">${r.trades.length} trades. Holding: ${pc(r.hold / r.money - 1, 0)}</span></div><div><b>${pcs(r.end / r.money - 1)}</b></div></li>`).join("")}</ul>` : `<p class="lead">The old prices didn't load. Check your internet and try again.</p>`;
+    mine.all = rows.length ? `<h3 style="margin-top:22px">It made money in ${won} of ${rows.length} markets and beat holding in ${beat}</h3><p class="lead">A real idea usually works in more than one place. Be careful with huge numbers: some coins rose thousands of times over, so almost any rule shows a big gain on them. What counts is whether it beat holding.</p><ul class="list">${rows.map(([s, r]) => `<li><div><b>${name(s)}</b><br><span class="quiet">${r.trades.length} trades. Holding: ${pc(r.hold / r.money - 1, 0)}</span></div><div><b>${pcs(r.end / r.money - 1)}</b><br><small>${r.end > r.hold ? "beat holding" : "behind holding"}</small></div></li>`).join("")}</ul>` : `<p class="lead">The old prices didn't load. Check your internet and try again.</p>`;
     if (lab === mine && $("every")) { $("every").innerHTML = mine.all; btn.disabled = false; btn.textContent = "Test it on every market"; }
   }
 
@@ -490,7 +554,7 @@
       tried[r.id] = now;
       let k;
       // shortcut: candles under a day only go back 7 days, so a strategy on them misses what happened before that if the app stays closed for longer
-      try { k = await M.history(coin, step, Math.min(20000, Y.warm(r.plan) + Math.ceil((now - r.s.t) / size) + 200)); } catch { continue; }
+      try { k = await M.history(coin, step, Math.min(20000, Y.warm(r.plan) + Math.ceil((now - r.s.t) / size) + 200), true); } catch { continue; }
       if (S !== was) return;
       const n = r.s.trades.length, held = r.s.held?.at;
       Y.play(r.plan, LIST[coin].m, k, r.s, now);
@@ -507,23 +571,47 @@
   }
   function stopRun(id) {
     const r = S.runs.find((x) => x.id === id), gain = runWorth(r) - 10000;
-    dialog(`<h2 id="dlg-title">Stop "${r.plan.name}"?</h2><p>${inWords(r.plan)}</p><p>In ${ago(Date.now() - r.since)} it made ${signed(gain)} from ₹10,000. Its record goes away when you stop it.</p>${r.s.trades.length && LIST[r.plan.coin] ? tradeRows(r.s.trades.slice(-10), r.plan.coin) : ""}<button class="go" data-stopyes="${id}">Stop it</button><button class="go alt" data-act="close">Keep it running</button>`);
+    dialog(`<h2 id="dlg-title">Stop "${r.plan.name}"?</h2><p>${inWords(r.plan)}</p><p>In ${ago(Date.now() - r.since)} it made ${signed(gain)} from ₹10,000. Its record goes away when you stop it.</p>${r.s.trades.length && LIST[r.plan.coin] ? tradeRows(r.s.trades.slice(-10), r.plan.coin, r.plan.step) : ""}<button class="go" data-stopyes="${id}">Stop it</button><button class="go alt" data-act="close">Keep it running</button>`);
   }
 
   // ------------------------------------------------------------------ page: portfolio
   const total = () => E.worth(S, inr);
   let pdesk = null; // the line of your money over time
+  const FAVS = ["BTC", "GOLD", "USDINR", "ETH"]; // names people know, first
+  let away = null; // what the money was worth when this person last looked
+  const noteAway = () => { if (S?.seen && Date.now() - S.seen.at > 30 * MIN) away = S.seen; };
+  noteAway();
   function moneyPage() {
-    return `<div class="stack cols"><section class="wide"><div id="sum"></div><figure class="chart low" id="path" role="img" aria-label="Your fake money since you started"></figure></section><section><h2>What you own</h2><div id="owned"></div></section>
+    const n = today(), played = S.rounds.some((r) => r.daily === n);
+    return `<div class="home"><div><section id="sum"></section><section class="own"><h2>What you own</h2><div id="owned"></div></section></div>
+      <div>${stepCard()}<section><h2>Buy something</h2><div class="mlist favs">${FAVS.map(marketRow).join("")}</div><button class="btn alt" data-act="pick">See all ${Object.keys(LIST).length} markets</button></section>
+      <section class="own"><h2>Today's mystery chart</h2><p class="lead">${played ? "You've played it. A new one comes tomorrow." : "Trade 40 days of a real old chart in two minutes, without knowing which one it is."}</p><button class="btn alt" data-go="machine" style="margin-top:10px">${played ? "See your rounds" : "Play it"}</button></section></div></div>
+      <div class="stack cols later"><section class="wide"><h2>Your money over time</h2><figure class="chart low" id="path" role="img" aria-label="Your fake money since you started"></figure></section>
       <section><h2>You against two people who did nothing</h2><p class="lead">They began on ${date(S.startedAt)} with the same ${rs(S.start, 0)}. If you can't beat them, trading isn't paying you for your time.</p><div class="race" id="race"></div></section>
+      <section id="numbers"></section>
       <section><h2>Finished trades</h2><div id="closed"></div></section>
-      <section><h2>Start again</h2><p class="lead">Clears your trades and gives you new fake money. Your name, friends, drawings and saved strategies stay.</p><button class="btn alt" data-act="reset" style="margin-top:12px">Start again</button></section></div>`;
+      <section><h2>Start again</h2><p class="lead">Clears your trades and gives you new fake money. Your name, friends, drawings, saved strategies and this week's league result stay.</p><button class="btn alt" data-act="reset" style="margin-top:12px">Start again</button></section></div>`;
+  }
+  function numbers() {
+    const x = E.stats(S.closed);
+    if (!x) return `<h2>Your numbers</h2><p class="empty">They start with your first finished trade.</p>`;
+    const tile = (a, v) => `<div><dt>${a}</dt><dd>${v}</dd></div>`;
+    return `<h2>Your numbers</h2><dl class="tiles">${tile("Winning trades", `${x.won} of ${x.n}`)}${x.won ? tile("Average win", rs(x.win)) : ""}${x.won < x.n ? tile("Average loss", rs(x.loss)) : ""}${x.factor === null ? "" : tile(word("factor", "Won for each ₹1 lost"), "₹" + x.factor.toFixed(2))}${tile("Paid in fees", rs(x.costs))}${tile(word("worst fall", "Biggest fall"), rs(x.fall))}</dl>${x.n < 30 ? `<p class="quiet" style="margin-top:8px">After 30 trades these start to mean something.</p>` : ""}<button class="btn small" data-act="csv" style="margin-top:12px">Save my trades as a file</button>`;
+  }
+  /** All finished trades as a table for Excel or Sheets. */
+  async function csv() {
+    const day = (t) => new Date(t - new Date(t).getTimezoneOffset() * MIN).toISOString().slice(0, 16).replace("T", " "), r = (x) => x.toFixed(2);
+    const text = ["Opened,Closed,Market,Direction,Put in (Rs),Price in (Rs),Price out (Rs),Fees (Rs),Tax (Rs),Result (Rs),Ended by,Reason", ...S.closed.map((t) => [day(t.buyAt), day(t.sellAt), name(t.coin), t.side || "buy", r(t.paid), t.buyPrice, t.sellPrice, r(t.buyFee + t.sellFee), r(t.tax), r(t.keep), t.how, REASONS[t.reason] || ""].join(","))].join("\n");
+    if (native.Share) return send(text); // phone apps can't save files, so hand it to another app
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" })); a.download = "paper-rupee-trades.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
   }
   function refreshMoney() {
     const ready = known() && live.p.BTC > 0, w = ready ? total() : null, diff = w - S.start;
-    $("sum").innerHTML = ready ? `<p class="quiet">Your fake money, if you sold everything now</p><h1 class="huge num">${rs(w)}</h1><p class="lead">${Math.abs(diff) < 0.5 ? `That's what you started with.` : `${signed(diff)} (${pcs(diff / S.start)}) since you started, after every fee and tax.`}</p>
-      <dl class="tiles"><div><dt>Cash</dt><dd>${rs(S.cash)}</dd></div><div><dt>In trades</dt><dd>${rs(w - S.cash)}</dd></div><div><dt>Put aside for ${word("tax")}</dt><dd>${rs(S.taxAside)}</dd></div></dl>` : `<h1>Getting prices…</h1>`;
+    const since = away && ready ? w - away.worth : 0;
+    $("sum").innerHTML = ready ? `<p class="quiet">Your fake money, if you sold everything now</p><h1 class="huge num">${rs(w)}</h1><p class="lead">${Math.abs(diff) < 0.5 ? `That's what you started with.` : `${signed(diff)} (${pcs(diff / S.start)}) since you started, after fees and tax.`}</p>${away ? `<p class="since"><b>${Math.abs(since) < 0.5 ? "Nothing changed" : `You're ${since > 0 ? "up" : "down"} ${rs(Math.abs(since))}`}</b> since you last looked, ${ago(Date.now() - away.at)} ago.</p>` : ""}
+      <dl class="tiles"><div><dt>Cash</dt><dd>${rs(S.cash)}</dd></div><div><dt>In trades</dt><dd>${rs(w - S.cash)}</dd></div><div><dt>Put aside for ${word("tax")}</dt><dd>${rs(S.taxAside)}</dd></div></dl>` : `<p class="quiet">Your fake money</p><h1 class="huge">Getting prices…</h1>`;
     refreshOwned();
+    { const h = numbers(); if ($("numbers").dataset.h !== h) { $("numbers").innerHTML = h; $("numbers").dataset.h = h; } }
     if (ready) {
       if (!pdesk) { // your money since the start, with a line at what you started with
         const zone = new Date().getTimezoneOffset() * -60, at = (t) => Math.floor(t / 1000) + zone, pts = new Map([[at(S.startedAt), S.start], ...S.hist.map(([t, v]) => [at(t), v]), [at(Date.now()), w]]);
@@ -534,7 +622,7 @@
       const rows = [["You", w, "you"], ["Bought Bitcoin on day one and never looked", t.btc, ""], [`Put it in a ${word("fd", "fixed deposit")}`, t.fd, ""]].sort((a, b) => b[1] - a[1]), max = rows[0][1];
       $("race").innerHTML = rows.map(([n, v, c]) => `<div class="${c}"><div class="between"><span>${n}</span><b class="num">${rs(v)}</b></div><div class="bar" style="width:${(v / max) * 100}%"></div></div>`).join("");
     }
-    $("closed").innerHTML = S.closed.length ? `<ul class="list">${[...S.closed].reverse().slice(0, 50).map((t) => `<li><div><b>${name(t.coin)}</b>, held ${ago(t.sellAt - t.buyAt)}<br><span class="quiet">${date(t.sellAt)}. ${{ you: "You sold it", safety: "Safety sell", goal: "Goal sell" }[t.how]}. Fees ${rs(t.buyFee + t.sellFee)}${t.tax ? `, tax ${rs(t.tax)}` : ""}</span></div><div><b>${signed(t.keep)}</b></div></li>`).join("")}</ul>${S.closed.length > 50 ? `<p class="quiet">Showing the latest 50 of ${S.closed.length}.</p>` : ""}` : `<p class="empty">No finished trades yet. Sell something you own and its full bill lands here.</p>`;
+    $("closed").innerHTML = S.closed.length ? `<ul class="list">${[...S.closed].reverse().slice(0, 50).map((t) => `<li><div><b>${what(t)}</b>, held ${ago(t.sellAt - t.buyAt)}<br><span class="quiet">${date(t.sellAt)}. ${{ you: "You sold it", safety: "Safety sell", goal: "Goal sell" }[t.how]}. Fees ${rs(t.buyFee + t.sellFee)}${t.tax ? `, tax ${rs(t.tax)}` : ""}</span></div><div><b>${signed(t.keep)}</b></div></li>`).join("")}</ul>${S.closed.length > 50 ? `<p class="quiet">Showing the latest 50 of ${S.closed.length}.</p>` : ""}` : `<p class="empty">No finished trades yet. Sell something you own and its full bill lands here.</p>`;
   }
 
   // ------------------------------------------------------------------ page: league
@@ -554,10 +642,10 @@
   let rivals = null;
   async function loadRivals() {
     const at = S.week.at, names = [...Object.keys(COINS), "EURUSD"], from = Math.floor(at / HOUR) * HOUR - DAY;
-    if (rivals && rivals.week === at && Date.now() - rivals.at < 5 * MIN) return rivals.list;
+    if (rivals && rivals.week === at && Date.now() - rivals.at < 20e3) return rivals.list;
     const all = await Promise.all(names.map((k) => M.hours(k, from))), n = Math.min(...all.map((k) => k.length));
     if (n < 25) throw new Error("short");
-    rivals = { week: at, at: Date.now(), list: E.rivals(Object.fromEntries(names.map((k, i) => [k, all[i].slice(0, n)])), 24, weekNo(at)) };
+    rivals = { week: at, at: Date.now(), list: E.rivals(Object.fromEntries(names.map((k, i) => { const c = all[i].slice(-n), px = S.week.px?.[k]; return [k, px ? [...c.slice(0, 24), px, ...c.slice(24)] : c]; })), 24, weekNo(at)) }; // they start at the price of the moment you joined
     return rivals.list;
   }
   async function refreshLeague() {
@@ -579,7 +667,7 @@
     } catch { /* they closed the share sheet */ }
   }
   function challenge() {
-    if (!S.name) return dialog(`<h2 id="dlg-title">What should friends call you?</h2><p>A nickname is best. It's saved on this phone and goes only into links you send yourself.</p><input class="text" id="nick" maxlength="16" autocomplete="off" aria-label="Your name"><p class="error" id="ferr" role="alert"></p><button class="go" data-act="savename">Save and share</button>`);
+    if (!S.name) return dialog(`<h2 id="dlg-title">What should friends call you?</h2><p>A nickname is best. It's saved on this phone and goes only into links you send yourself.</p><input class="text" id="nick" maxlength="16" autocomplete="off" aria-label="Your name"><p class="error" id="ferr" role="alert"></p><button class="go" data-act="savename">Save and share</button><button class="go alt" data-act="close">Cancel</button>`);
     if (!S.week) return toast("Still getting prices. Try again in a moment.");
     const link = `${LINK}#f=${encodeURIComponent([S.me, S.name, Math.round(S.week.pct * 1e4), weekNo(Date.now())].join("~"))}`;
     send(`I'm at ${pc(S.week.pct)} in this week's Paper Rupee league, with fake money and real prices. Can you beat me?\n${link}`);
@@ -589,7 +677,7 @@
     if (!n) { $("ferr").textContent = "Type a name with letters or numbers."; return; }
     S.name = n; save(); close(); render(); challenge();
   }
-  function addfriend() { dialog(`<h2 id="dlg-title">Add a friend's score</h2><p>Ask your friend to tap "Challenge a friend", then paste their message here.</p><input class="text" id="flink" autocomplete="off" aria-label="Your friend's message"><p class="error" id="ferr" role="alert"></p><button class="go" data-act="savefriend">Add</button>`); }
+  function addfriend() { dialog(`<h2 id="dlg-title">Add a friend's score</h2><p>Ask your friend to tap "Challenge a friend", then paste their message here.</p><input class="text" id="flink" autocomplete="off" aria-label="Your friend's message"><p class="error" id="ferr" role="alert"></p><button class="go" data-act="savefriend">Add</button><button class="go alt" data-act="close">Cancel</button>`); }
   /** Reads a friend's link. Everything in it was written by someone else, so each part is checked. */
   function readFriend(text) {
     const m = /#f=([^\s]+)/.exec(text);
@@ -651,7 +739,7 @@
     if (!$("gchart")) el.innerHTML = `<div class="two"><div><h1 id="gtitle"></h1><div class="progress"><i id="gbar"></i></div><figure class="chart" id="gchart"></figure></div><div id="gside"></div></div>`;
     $("gbar").style.width = (G.day / PLAY) * 100 + "%";
     $("gtitle").textContent = over ? `It was ${name(G.coin)}` : G.day ? `Day ${G.day} of ${PLAY}` : "What happens next?";
-    const el2 = $("gchart"), at = (i) => i * 864e2, label = (t) => { const i = Math.round(t / 864e2); return over ? date(G.k[Math.min(i, G.k.length - 1)].t) : i < SHOWN - 1 ? `${SHOWN - 1 - i} days before` : i === SHOWN - 1 ? "Start" : `Day ${i - SHOWN + 1}`; };
+    const el2 = $("gchart"), at = (i) => i * 864e2, label = (t) => { const i = Math.round(t / 864e2); return over ? date(G.k[Math.min(i, G.k.length - 1)].t) : i < SHOWN - 1 ? `${plural(SHOWN - 1 - i, "day")} before` : i === SHOWN - 1 ? "Start" : `Day ${i - SHOWN + 1}`; };
     if (gdesk?.el !== el2 || gdesk.over !== over) { gdesk?.ch.remove(); gdesk = { ...board(el2, { fy: (y) => "₹" + y.toFixed(0), minMove: 1, label }), over }; }
     const f = 100 / G.base;
     gdesk.main.setData([...G.k.slice(0, SHOWN + G.day).map((c, i) => ({ time: at(i), open: c.o * f, high: c.h * f, low: c.l * f, close: c.c * f })), ...Array.from({ length: PLAY - G.day }, (_, i) => ({ time: at(SHOWN + G.day + i) }))]);
@@ -702,8 +790,9 @@
         <div class="picks">${["BTC", "ETH", "DOGE", "EURUSD", "GBPUSD"].map((k) => `<button data-set="lcoin" data-v="${k}" ${pressed(ui.lcoin === k)}>${name(k)}</button>`).join("")}</div>
         <div class="picks">${[2, 5, 10, 20, 50].map((x) => `<button data-set="times" data-v="${x}" ${pressed(ui.times == x)}>${x}x</button>`).join("")}</div><p class="bigfact" id="wipe" role="status">${wipeText}</p></section>
       ${left ? "" : steps}
+      <section><h2>One-minute lessons</h2><ul class="lessons">${Object.entries(LESSONS).map(([k, [t]]) => `<li><button data-word="${k}">${t}</button></li>`).join("")}</ul></section>
       <section><h2>Words, in plain language</h2><div class="words">${Object.entries(WORDS).map(([k, [t]]) => `<button data-word="${k}">${t}</button>`).join("")}</div></section>
-      <section class="quiet wide"><p class="lead">Prices: <a href="https://docs.coinmetrics.io/packages/coin-metrics-community-data" target="_blank" rel="noopener" style="color:inherit">Coin Metrics Community Data</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>, turned into candles and rupees by this app and given without any warranty. Older forex days, the dollar in rupees and all rupee amounts use the reference rates of the European Central Bank, through Frankfurter${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts, copyright TradingView, Inc. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. Nobody named here has checked or approved this app. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules and complaints</a></p></section></div>`;
+      <section class="quiet wide"><p class="lead">Prices: <a href="https://docs.coinmetrics.io/packages/coin-metrics-community-data" target="_blank" rel="noopener" style="color:inherit">Coin Metrics Community Data</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>, turned into candles and rupees by this app and given without any warranty. Old crypto days use that day's own dollar rate. These are world prices, and Indian exchanges often differ by a few percent. Older forex days, the dollar in rupees and all rupee amounts use the reference rates of the European Central Bank, through Frankfurter${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts, copyright TradingView, Inc. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. Nobody named here has checked or approved this app. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules and complaints</a></p></section></div>`;
   }
   let wipeText = "Tap a number above.";
   async function showWipe() {
@@ -713,7 +802,7 @@
       const share = E.wipeout(await M.candles(lcoin, "1d", 365), +times);
       if (ui.lcoin !== lcoin || ui.times !== times) return;
       const n = Math.floor(share * 100);
-      wipeText = `At ${times}x on ${name(lcoin)}, ${share === 0 ? "nobody lost everything within a month by the daily prices of this past year. A fast drop within a day could still have done it." : `${n >= 95 ? "nearly everyone" : n < 1 ? "a few people" : `at least ${n} in 100 people`} lost everything within a month.`}`;
+      wipeText = `At ${times}x on ${name(lcoin)}, ${share === 0 ? "no starting day of this past year would have lost you everything within a month, by the daily prices. A fast drop within a day could still have done it." : `you'd have lost everything within a month ${n >= 95 ? "from nearly every starting day" : n < 1 ? "from a few starting days" : `from at least ${n} in 100 starting days`} of this past year.`}`;
       done("borrowed");
     } catch { wipeText = "The prices didn't load. Check your internet and tap again."; }
     if ($("wipe")) $("wipe").textContent = wipeText;
@@ -734,66 +823,97 @@
   function dialog(html, onClose) { const d = $("dlg"); d.innerHTML = html; d.onclose = onClose || null; if (!d.open) d.showModal(); $("dlg-title").tabIndex = -1; $("dlg-title").focus(); d.scrollTop = 0; } // so no button looks already chosen
   const close = () => $("dlg").open && $("dlg").close();
   function welcome() {
-    dialog(`<h1 id="dlg-title">Practise first. Lose nothing.</h1><p>Paper Rupee gives you fake rupees and real prices for crypto and forex. You can't lose real money here, and you can't win any either.</p><p>It also shows the parts beginners miss: the fees, the tax, and whether you were good or just lucky.</p><p><b>How much fake money do you want?</b> Pick what you'd really have.</p>
+    dialog(`<h1 id="dlg-title">Practise first. Lose nothing.</h1><p>Paper Rupee gives you fake rupees and real prices for crypto, gold and forex. You can't lose real money here, and you can't win any either.</p><p>It also shows the parts beginners miss: the fees, the tax, and whether you were good or just lucky.</p><p><b>How much fake money do you want?</b> Pick what you'd really have.</p>
       <div class="picks">${[5000, 10000, 100000].map((x) => `<button data-start="${x}">${rs(x, 0)}</button>`).join("")}</div><p class="quiet" style="margin-top:14px">For people aged 18 or over. By picking an amount you say you are, and that you accept the <a href="terms.html" style="color:inherit">rules</a>.</p>${A.on() ? `<p><button class="word" data-act="signin">I already have an account</button></p>` : ""}`, () => { if (!S) welcome(); });
   }
   function begin(money) {
-    const { me, name: who, friends, marks, plan, plans } = S || extras();
-    S = { ...extras(), ...E.newState(money, Date.now()), me, name: who, friends, marks, plan, plans };
+    const { me, name: who, friends, marks, plan, plans, pro, inds, week, weeks } = S || extras();
+    S = { ...extras(), ...E.newState(money, Date.now()), me, name: who, friends, marks, plan, plans, pro: !!pro, inds, weeks, week: week && { ...week, base: week.pct, gain: 0, worth: money } }; // a new start doesn't wipe a bad week in the league
+    away = null;
     if (fresh("BTC")) { S.startUsd = live.p.BTC; S.startRate = live.rate; }
-    G = null; checkedAt = {}; save(); go("trade"); close(); readLink();
+    G = null; checkedAt = {}; save(); go("money"); close(); readLink();
   }
-  const billRows = (q, sym) => `<dl class="rows"><div><dt>Your ${name(sym)} sells for</dt><dd>${rs(q.gross)}</dd></div><div><dt>${word("fee", "Fee")} and charges</dt><dd>${q.fee ? "−" + rs(q.fee) : "₹0"}</dd></div><div><dt>${word("tax", "Tax")} on the profit</dt><dd>${LIST[sym]?.m === "forex" ? "Not counted" : q.tax ? (q.tax > 0 ? "−" : "+") + rs(Math.abs(q.tax)) : "₹0"}</dd></div><div><dt>You get</dt><dd>${rs(q.get)}</dd></div></dl>`;
+  /** lot: what was bought. sale: {price, fee, tax, get}. Every rupee between the two has its own line. */
+  function billRows(lot, sale) {
+    const b = E.bill(lot, sale), row = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`, minus = (x) => (x >= 0.005 ? "−" + rs(x, 2) : "₹0");
+    return `<dl class="rows">${row("You put in", rs(b.paid, 2))}${row(Math.abs(b.move) < 0.005 ? "Price didn't move" : `Price went ${(b.move < 0) !== !!lot.side ? "down" : "up"}`, (b.move >= 0.005 ? "+" : "") + rs(b.move, 2))}${b.fees ? row(`${word("fee", "Fees")}, buying and selling`, minus(b.fees)) : ""}${row(`${word("spread", "Spread")}, both ways`, minus(b.spread))}${row(`${word("tax", "Tax")} on the profit`, LIST[lot.coin]?.m === "forex" ? "Not counted" : minus(b.tax))}${row("<b>You get</b>", rs(sale.get, 2))}</dl>`;
+  }
   function sellDialog(id, part = 1) {
     const l = S.lots.find((x) => x.id === id);
     if (!l) return close();
-    if (!fresh(l.coin)) return toast("Waiting for a new price. Try again in a moment.");
-    const m = LIST[l.coin].m, q = E.quoteSell({ ...l, qty: l.qty * part, cost: l.cost * part, paid: l.paid * part }, inr(l.coin), S.shareGain);
-    const why = m === "forex" ? "In real life this profit is added to your income and taxed with it." : q.tax ? `In real life ${rs(q.tds)} of the tax would be held back at once as ${word("tds", "TDS")}.` : "No tax, because there's no profit. The loss can't reduce tax on other wins.";
-    dialog(`<h2 id="dlg-title">Sell ${name(l.coin)}</h2><div class="picks"><button data-part="1" data-id="${id}" ${pressed(part === 1)}>All of it</button><button data-part="0.5" data-id="${id}" ${pressed(part !== 1)}>Half</button></div>${billRows(q, l.coin)}
-      <div class="truth"><b>You put in ${rs(l.paid * part)}, so you ${q.keep >= 0 ? "gain" : "lose"} ${rs(Math.abs(q.keep))}.</b>${why}</div>
-      <button class="go" data-confirm="${id}" data-size="${part}">Sell for ${rs(q.get)}</button><button class="go alt" data-act="close">Keep it</button>`);
+    if (!fresh(l.coin)) return toast(noPrice(l.coin) + ". Try again later");
+    const cut = { ...l, qty: l.qty * part, cost: l.cost * part, paid: l.paid * part }, q = E.quoteSell(cut, inr(l.coin), S.shareGain), verb = l.side ? "Close" : "Sell";
+    const why = LIST[l.coin].m === "forex" ? (q.keep > 0 ? "In real life this profit is added to your income and taxed with it." : "There's no profit, so there's nothing to tax.")
+      : l.side ? "In real life the tax on a short depends on how it's done. Here it's the same as for buying." : q.tax ? `In real life ${rs(q.tds)} of the tax would be held back at once as ${word("tds", "TDS")}.` : `No tax, because there's no profit. In real life ${rs(q.tds)} can still be held back as ${word("tds", "TDS")}, and it counts towards your tax bill.`;
+    dialog(`<h2 id="dlg-title">${verb} ${what(l)}</h2><div class="picks"><button data-part="1" data-id="${id}" ${pressed(part === 1)}>All of it</button><button data-part="0.5" data-id="${id}" ${pressed(part !== 1)}>Half</button></div>${billRows(cut, q)}
+      <div class="truth"><b>You put in ${rs(cut.paid)}, so you ${q.keep >= 0 ? "gain" : "lose"} ${rs(Math.abs(q.keep))}.</b>${why}</div>
+      <button class="go" data-confirm="${id}" data-size="${part}">${verb} for ${rs(q.get, 2)}</button><button class="go alt" data-act="close">Keep it</button>`);
   }
   function soldDialog(t, n = 1) {
-    const why = { you: "You sold ", safety: "Safety sell: ", goal: "Goal sell: " }[t.how] + name(t.coin);
-    dialog(`<h2 id="dlg-title">${why}</h2>${t.how !== "you" ? `<p>${t.how === "safety" ? "The price fell to the level you set" : "The price rose to the level you set"}, so it sold by itself on ${new Date(t.sellAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}.${n > 1 ? ` ${n - 1} more also sold; see Portfolio.` : ""}</p>` : ""}${billRows({ gross: t.get + t.sellFee + t.tax, fee: t.sellFee, tax: t.tax, get: t.get }, t.coin)}
-      <div class="truth"><b>${t.keep >= 0 ? `You made ${rs(t.keep)}.` : `You lost ${rs(-t.keep)}.`}</b>${t.keep >= 0 ? "That's yours to keep, after everything." : "It was fake money. Take a moment before the next one."}</div><button class="go" data-act="close">Done</button>`);
+    const why = { you: t.side ? "You closed your " : "You sold ", safety: "Safety sell: ", goal: "Goal sell: " }[t.how] + what(t), up = (t.how === "safety") === !!t.side;
+    dialog(`<h2 id="dlg-title">${why}</h2>${t.how !== "you" ? `<p>The price ${up ? "rose" : "fell"} to the level ${t.stopUsd || t.how === "goal" ? "you set" : "where a short has lost its money"}, so it ${t.side ? "closed" : "sold"} by itself on ${moment(t.sellAt)}.${n > 1 ? ` ${n - 1} more also ended; see Home.` : ""}</p>` : ""}${billRows(t, { price: t.sellPrice, fee: t.sellFee, tax: t.tax, get: t.get })}
+      <div class="truth"><b>${t.keep >= 0 ? `You made ${rs(t.keep)}.` : `You lost ${rs(-t.keep)}.`}</b>${t.keep < 0 ? "It was fake money. Take a moment before the next one." : t.m === "forex" ? "Tax isn't taken off, because it depends on your income." : "That's yours to keep, after everything."}</div><button class="go" data-act="close">Done</button>`);
+  }
+  /** Change the safety and goal sell of something you own. */
+  function editBox(id) {
+    const l = S.lots.find((x) => x.id === id);
+    if (!l || !live.p[l.coin]) return toast("Waiting for a new price");
+    const f = shown(l.coin), box = (k, t, v) => `<label class="field" for="${k}">${t}</label><input class="text" id="${k}" inputmode="decimal" autocomplete="off" placeholder="none" value="${v ? +(v * f).toPrecision(7) : ""}">`;
+    dialog(`<h2 id="dlg-title">Your way out of ${what(l)}</h2><p>The price is ${show(l.coin, live.p[l.coin] * f)} now. Leave a box empty to switch it off.</p>
+      ${box("estop", `Safety sell, if it ${l.side ? "rises" : "falls"} to`, l.stopUsd)}${box("egoal", `Goal sell, if it ${l.side ? "falls" : "rises"} to`, l.targetUsd)}
+      <label class="check"><input type="checkbox" id="etrail" ${l.trail ? "checked" : ""}> Let the safety sell follow the price</label>
+      <p class="error" id="ferr" role="alert"></p><button class="go" data-saveedit="${id}">Save</button><button class="go alt" data-act="close">Cancel</button>`);
+  }
+  function saveEdit(id) {
+    const l = S.lots.find((x) => x.id === id); if (!l) return close();
+    const f = shown(l.coin), now = live.p[l.coin], stop = typed($("estop").value, 6) / f, goal = typed($("egoal").value, 6) / f, low = l.side ? goal : stop, high = l.side ? stop : goal, say = (t) => { $("ferr").textContent = t; };
+    if (Number.isNaN(stop) || Number.isNaN(goal)) return say("Type plain numbers, like 45000 or 1.0550.");
+    if (low >= now || (high && high <= now)) return say(`${low >= now ? (l.side ? "The goal" : "The safety sell") : l.side ? "The safety sell" : "The goal"} must be ${low >= now ? "below" : "above"} the price now.`);
+    if (l.side && stop > l.buyUsd * E.SHORT_END) return say(`A short closes by itself at ${show(l.coin, l.buyUsd * E.SHORT_END * f)}. Type less than that.`);
+    if ($("etrail").checked && !stop) return say("Type a safety sell for it to follow the price.");
+    const same = $("estop").value === $("estop").defaultValue; // left alone: keeps its exact price and distance
+    if (!same) l.stopUsd = stop || null;
+    l.targetUsd = goal || null; l.trail = !$("etrail").checked ? undefined : same && l.trail ? l.trail : Math.abs(1 - stop / now) * 100;
+    l.checkedTo = Date.now(); S.edits++; // the new levels count from now, not for older prices
+    save(); close(); render(); toast("Saved");
   }
 
   // ------------------------------------------------------------------ doing things
   function doBuy(sure) {
-    const now = Date.now(), lossy = [...S.closed].reverse().find((t) => t.keep < 0 && now - t.sellAt < 10 * MIN);
+    const now = Date.now(), lossy = [...S.closed].reverse().find((t) => t.keep < -0.01 * S.start && now - t.sellAt < 10 * MIN); // a real loss, not just the fees
     if (lossy && !sure) return dialog(`<h2 id="dlg-title">You lost ${rs(-lossy.keep)} ${ago(now - lossy.sellAt)} ago</h2><p>Buying again straight away to win it back is called revenge trading. It's an easy way to turn a small loss into a big one.</p><p>A ten-minute break costs nothing. The market will still be there.</p><button class="go" data-act="close">Take a break</button><button class="go alt" data-act="buysure">Buy anyway</button>`);
     close();
-    const sym = ui.coin, m = LIST[sym].m;
-    if (!fresh(sym)) return refresh();
-    let lot;
+    const { sym, side, later, at, now: usd } = wish(), o = { coin: sym, m: LIST[sym].m, side, amount: ui.amount, usd, rate: unit(sym), stopPct: +ui.stop, targetPct: +ui.target, trail: !!(S.pro && ui.trail && +ui.stop), reason: ui.reason, now };
+    if (!later && !fresh(sym)) return refresh();
     try {
-      lot = E.buy(S, { coin: sym, m, amount: ui.amount, usd: live.p[sym], rate: unit(sym), stopPct: +ui.stop, targetPct: +ui.target, reason: ui.reason, now });
+      if (later) { const w = E.place(S, { ...o, at }); toast(`Order placed. It fills if ${name(sym)} ${w.above ? "rises" : "falls"} to ${show(sym, at * shown(sym))}`); }
+      else {
+        const lot = E.buy(S, o); done("buy"); if (+ui.stop) done("safety");
+        toast(`${side ? "Shorted" : "Bought"} ${rs(lot.paid, 0)} of ${name(sym)}${+ui.stop ? `. It ${side ? "closes" : "sells"} by itself if it ${side ? "rises" : "falls"} ${ui.stop}%` : ""}`);
+      }
     } catch (e) { $("error").textContent = e.message; return; }
-    checkedAt[sym] = now;
-    save(); done("buy"); if (+ui.stop) done("safety");
-    toast(`Bought ${rs(lot.paid, 0)} of ${name(sym)}`);
-    ui.amount = Math.min(500, Math.floor(S.cash));
+    checkedAt[sym] = now; save();
+    ui.amount = Math.min(500, Math.floor(S.cash)); ui.at = "";
     render();
     keepScore();
   }
   const ACTS = {
+    pro: () => { S.pro = !S.pro; if (!S.pro) ui.side = ui.when = ""; save(); render(); if (S.pro) toast("Pro tools are on: drawing, indicators, shorts and orders at your price"); }, csv,
     toslip: () => { document.querySelector(".bill").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });},
     undo: () => { const b = before[ui.coin]; if (!b?.length) return toast("Nothing to undo"); S.marks[ui.coin] = b.pop(); save(); desk?.pen?.reload(); }, droppen: () => desk?.pen?.drop(),
     clearpens: () => { if (!(S.marks[ui.coin] || []).length) return toast("There are no drawings here"); setMarks(ui.coin, []); desk?.pen?.reload(); toast("Drawings removed. Tap undo to bring them back."); },
     tolab: () => { const p = draft(); p.coin = ui.coin; p.step = testSteps(ui.coin).includes(ui.step) ? ui.step : "1d"; save(); go("lab"); },
     testplan: testPlan, everywhere, runplan: runPlan, saveplan: () => dialog(`<h2 id="dlg-title">Name your strategy</h2><input class="text" id="pname" maxlength="16" autocomplete="off" aria-label="Its name" value="${draft().name}"><p class="error" id="ferr" role="alert"></p><button class="go" data-act="saveplanok">Save</button>`), saveplanok: savePlan, dropplan: dropPlan,
-    buy: () => doBuy(false), buysure: () => doBuy(true), close, redraw: drawChart, pick: () => dialog(`<h2 id="dlg-title">Pick a market</h2><div class="mbox">${marketBox()}</div>`) || paintPrices(), avg: () => { ui.avg = !ui.avg; render(); }, challenge, addfriend, savename: () => saveName(), savefriend: () => { if (readFriend($("flink").value)) close(); else $("ferr").textContent = "That isn't a Paper Rupee link. Copy the whole message your friend sent."; }, luck: showLuck, round: (b) => newRound(b), daily: (b) => newRound(b, today()), share,
+    buy: () => doBuy(false), buysure: () => doBuy(true), close, redraw: drawChart, pick: () => dialog(`<h2 id="dlg-title">Pick a market</h2><div class="mbox">${marketBox()}</div>`) || paintPrices(), challenge, addfriend, savename: () => saveName(), savefriend: () => { if (readFriend($("flink").value)) close(); else $("ferr").textContent = "That isn't a Paper Rupee link. Copy the whole message your friend sent."; }, luck: showLuck, round: (b) => newRound(b), daily: (b) => newRound(b, today()), share,
     gbuy: () => { E.buy(G.s, { coin: G.coin, amount: G.s.cash, usd: gPrice(), rate: 1, now: 0 }); drawGame(); }, gsell: () => { E.sell(G.s, G.s.lots[0].id, { usd: gPrice(), rate: 1, now: 0 }); drawGame(); },
     gnext: () => advance(1), gskip: () => advance(5), gend: () => { G = null; render(); }, again: (b) => newRound(b),
-    reset: () => dialog(`<h2 id="dlg-title">Start again?</h2><p>This removes your ${S.lots.length + S.closed.length} trades, your replays, badges and steps${S.runs.length ? ", and stops your running strategies" : ""}. It can't be undone.</p><p><b>New fake money:</b></p><div class="picks">${[5000, 10000, 100000].map((x) => `<button data-start="${x}">${rs(x, 0)}</button>`).join("")}</div><button class="go alt" data-act="close">Keep what I have</button>`),
+    reset: () => dialog(`<h2 id="dlg-title">Start again?</h2><p>This removes your ${plural(S.lots.length + S.closed.length, "trade")}${S.orders.length ? " and waiting orders" : ""}, your replays, badges and steps${S.runs.length ? ", and stops your running strategies" : ""}. It can't be undone.</p><p><b>New fake money:</b></p><div class="picks">${[5000, 10000, 100000].map((x) => `<button data-start="${x}">${rs(x, 0)}</button>`).join("")}</div><button class="go alt" data-act="close">Keep what I have</button>`),
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) { if (e.target === $("dlg") && S) close(); return; }
     const d = b.dataset;
-    if (d.word) { const [t, x] = WORDS[d.word], back = $("dlg").open ? $("dlg").innerHTML : ""; dialog(`<h2 id="dlg-title">${t}</h2><p>${x}</p><button class="go" id="gotit">Got it</button>`); $("gotit").onclick = (ev) => { ev.stopPropagation(); if (back) $("dlg").innerHTML = back; else close(); }; }
+    if (d.word) { const [t, x] = WORDS[d.word] || LESSONS[d.word], back = $("dlg").open ? $("dlg").innerHTML : ""; dialog(`<h2 id="dlg-title">${t}</h2><p>${x}</p><button class="go" id="gotit">Got it</button>`); $("gotit").onclick = (ev) => { ev.stopPropagation(); if (back) $("dlg").innerHTML = back; else close(); }; }
     else if (d.go) { go(d.go); if (d.at) $(d.at).scrollIntoView({ block: "center" }); }
     else if (d.form) formBox(d.form);
     else if (d.tool !== undefined) { if (desk?.pen) desk.pen.pick(d.tool || null); }
@@ -802,18 +922,21 @@
     else if (d.stoprun) stopRun(+d.stoprun); else if (d.stopyes) { S.runs = S.runs.filter((r) => r.id !== +d.stopyes); save(); close(); refreshRuns(); }
     else if (d.start) begin(+d.start);
     else if (d.act) ACTS[d.act](b);
-    else if (d.coin) { if (LIST[d.coin].m === "forex" !== (LIST[ui.coin].m === "forex")) { ui.stop = LIST[d.coin].m === "forex" ? 2 : 10; ui.target = 0; } /* currencies move far less */ ui.coin = d.coin; if (!M.steps(d.coin).includes(ui.step)) ui.step = "1d"; close(); if (ui.view === "trade") render(); else go("trade"); }
+    else if (d.coin) { if (LIST[d.coin].m === "forex" !== (LIST[ui.coin].m === "forex")) { ui.stop = LIST[d.coin].m === "forex" ? 2 : 10; ui.target = 0; } /* currencies move far less */ ui.coin = d.coin; ui.at = ""; if (!M.steps(d.coin).includes(ui.step)) ui.step = "1d"; close(); if (ui.view === "trade") render(); else go("trade"); }
     else if (d.filter) { ui.filter = d.filter; document.querySelectorAll(".mbox").forEach((x) => (x.innerHTML = marketBox())); paintPrices(); }
     else if (d.step) { ui.step = d.step; render(); }
     else if (d.kind) { ui.kind = d.kind; render(); }
+    else if (d.ind) { S.inds = S.inds.includes(d.ind) ? S.inds.filter((k) => k !== d.ind) : [...S.inds, d.ind]; save(); render(); }
+    else if (d.edit) editBox(+d.edit); else if (d.saveedit) saveEdit(+d.saveedit);
+    else if (d.cancel) { S.orders = S.orders.filter((o) => o.id !== +d.cancel); S.edits++; save(); refresh(); if (desk?.data) markLots(); toast("Order cancelled"); }
     else if (d.amount) { ui.amount = +d.amount; $("amount").value = d.amount; refresh(); }
-    else if (d.set) { ui[d.set] = d.v; b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); if (d.set === "times" || d.set === "lcoin") showWipe(); }
+    else if (d.set) { ui[d.set] = d.v; b.parentNode.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); if ($("ticket")?.contains(b)) { if (d.set === "side" || d.set === "when") $("ticket").innerHTML = ticket(); else { const own = document.querySelector(`[data-pct="${d.set}"]`); if (own) own.value = +d.v || ""; } refresh(); } if (d.set === "times" || d.set === "lcoin") showWipe(); }
     else if (d.sell) sellDialog(+d.sell);
     else if (d.part) sellDialog(+d.id, +d.part);
     else if (d.confirm) {
       const lot = S.lots.find((l) => l.id === +d.confirm);
       if (!lot) return close();
-      if (!fresh(lot.coin)) return toast("Waiting for a new price. Try again in a moment.");
+      if (!fresh(lot.coin)) return toast(noPrice(lot.coin) + ". Try again later");
       const t = E.sell(S, lot.id, { usd: live.p[lot.coin], rate: unit(lot.coin), now: Date.now(), part: +d.size });
       save(); done("sell"); render(); soldDialog(t); keepScore();
     }
@@ -822,7 +945,18 @@
   document.addEventListener("change", (e) => { if (e.target.closest("#slip")) editPlan(e.target.dataset, e.target); });
   document.addEventListener("input", (e) => {
     if (e.target.id === "reason") ui.reason = e.target.value;
-    if (e.target.id === "amount") { e.target.value = e.target.value.replace(/\D/g, "").slice(0, 8); ui.amount = +e.target.value; $("error").textContent = ""; refresh(); } });
+    const el = e.target, k = el.dataset.pct;
+    if (el.id === "amount") ui.amount = typed(el.value); else if (el.id === "at") ui.at = el.value; else if (el.id === "trail") ui.trail = el.checked;
+    else if (k) { // your own percent
+      ui[k] = typed(el.value); // too big or unclear: the Buy button says so
+      document.querySelectorAll(`[data-set="${k}"]`).forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === ui[k]));
+    } else return;
+    $("error").textContent = ""; refresh(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && ["amount", "at"].includes(e.target.id)) return $("buy").click();
+    if (ui.view !== "trade" || !desk?.pen || $("dlg").open || e.target.closest("input, select")) return;
+    if (e.key === "Delete" || e.key === "Backspace") desk.pen.drop(); else if ((e.ctrlKey || e.metaKey) && e.key === "z") { e.preventDefault(); ACTS.undo(); }
+  });
 
   // ------------------------------------------------------------------ account (optional; the requests are in account.js)
   const back = () => { if (!S) welcome(); }; // a box closed before there is any fake money
@@ -915,7 +1049,7 @@
   function render() {
     if (!S) return;
     desk?.ch.remove(); gdesk?.ch.remove(); pdesk?.ch.remove(); desk = gdesk = pdesk = null; clearLab(); // the page below them is about to go
-    $("nav").innerHTML = Object.entries(VIEWS).map(([k, [t, icon]]) => `<button data-go="${k}" ${ui.view === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${t}</button>`).join("");
+    $("nav").innerHTML = Object.entries(VIEWS).map(([k, [t, icon]]) => `<button data-go="${k}" class="${k === "machine" ? "roomy" : ""}" ${ui.view === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${t}</button>`).join("");
     $("view").innerHTML = { trade: tradePage, lab: labPage, money: moneyPage, league: leaguePage, machine: machinePage, coach: coachPage }[ui.view]();
     document.querySelector(".strip [aria-pressed=true]")?.scrollIntoView({ inline: "center", block: "nearest" }); // the picked one can be off the side
     slipSeen.disconnect();
@@ -925,7 +1059,7 @@
     refresh();
   }
   function refresh() {
-    const down = ["crypto", "forex"].filter((m) => (live.at[m] ? Date.now() - live.at[m] > 30e3 : tick.failed));
+    const down = ["crypto", "forex"].filter((m) => { const at = Math.max(0, ...M.of(m).map((k) => live.at[k] || 0)); return at ? Date.now() - at > 30e3 : tick.failed; });
     $("offline").hidden = !down.length;
     if (down.length) $("offline").textContent = `No live ${down.length === 2 ? "" : down[0] + " "}prices right now. ${down.length === 2 ? "Check your internet. " : ""}Your fake money is safe, and buying ${down.length === 2 ? "" : down[0] + " "}is paused.`;
     if (!S) return;
@@ -936,10 +1070,11 @@
     if (ui.view === "lab") refreshRuns();
     if (ui.view === "money") refreshMoney();
   }
-  addEventListener("visibilitychange", () => { if (!document.hidden) tick(); syncNow(); });
+  addEventListener("visibilitychange", () => { if (document.hidden) { if (S) save(); } else { noteAway(); tick(); } syncNow(); });
+  setInterval(() => { if (S?.seen) save(); }, MIN); // remembers when you last looked, and what you had then
 
-  // Android's back button: close the box, then go to Trade, then leave
-  if (native.App) native.App.addListener("backButton", () => { if ($("dlg").open) { if (S) close(); } else if (ui.view !== "trade") go("trade"); else native.App.exitApp(); });
+  // Android's back button: close the box, then go Home, then leave
+  if (native.App) native.App.addListener("backButton", () => { if ($("dlg").open) { if (S) close(); } else if (ui.view !== "money") go("money"); else native.App.exitApp(); });
 
   {
     S ? render() : welcome();
