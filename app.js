@@ -168,7 +168,8 @@
         const from = Math.min(...[...S.lots, ...S.orders].filter((l) => l.coin === sym).map((l) => l.checkedTo)), away = now - from;
         // shortcut: a dip inside the first unfinished candle is missed (under a minute if away 11 hours, up to a day if away longer than 6 days). Older than a week there is only one price a day
         const step = slow ? "1d" : away < 700 * MIN ? "1m" : away < 6 * DAY ? "15m" : "1d";
-        const s = S, past = await M.candles(sym, step, 1000, from, true);
+        const s = S; let past;
+        try { past = await M.candles(sym, step, 1000, from, true); } catch { continue; } // the next tick tries this coin again; the others still get saved and told
         if (S !== s) return; // started again, or changed in another tab, while we waited: the next tick looks again
         run(past);
       }
@@ -377,7 +378,7 @@
     const risk = S.pro && all && ui.stop > 0 ? Math.floor(Math.min(cash, E.sizeFor(all * 0.01, +ui.stop, x.m, w.side))) : 0;
     const quick = [...[500, 1000, 2500].filter((v) => v < cash).map((v) => [v, rs(v, 0)]), ...(cash >= 100 ? [[cash, "All"]] : []), ...(risk >= 100 ? [[risk, "Risk 1%"]] : [])];
     const html = quick.map(([v, t]) => `<button data-amount="${v}" ${pressed(ui.amount === v)}>${t}</button>`).join("") + (risk >= 100 ? word("risk 1%", "What's Risk 1%?") : "");
-    if ($("quick").dataset.h !== html) { const at = [...$("quick").children].indexOf(document.activeElement); $("quick").innerHTML = html; $("quick").dataset.h = html; if (at >= 0) $("quick").children[at]?.focus(); } // keyboard users keep their place
+    if ($("quick").dataset.h !== html) { const at = [...$("quick").children].indexOf(document.activeElement); $("quick").innerHTML = html; $("quick").dataset.h = html; if (at >= 0) $("quick").children[at]?.focus({ preventScroll: true }); } // keyboard users keep their place
     const near = !w.later || (w.at > w.now / 10 && w.at < w.now * 10), q = w.p > 0 && near ? E.quoteBuy(ui.amount || 0, w.p, x.m, w.side) : null, most = w.side ? 90 : 1000, bad = !(ui.stop <= 90) ? "Safety sell: type a number up to 90" : !(ui.target <= most) ? `Goal sell: type a number up to ${most}` : "", ok = q && !bad && ui.amount >= 100 && ui.amount <= S.cash && q.qty > 0;
     for (const el of document.querySelectorAll("[data-pct]")) el.setAttribute("aria-invalid", !(ui[el.dataset.pct] <= (el.dataset.pct === "stop" ? 90 : most)));
     const ready = fresh(sym) || (w.later && w.now > 0 && M.closed(sym, Date.now())); // an order can be placed while the market rests
@@ -406,7 +407,7 @@
     if ($("owned").dataset.h !== html) {
       const on = $("owned").contains(document.activeElement) && document.activeElement.dataset, k = on && ["sell", "edit", "cancel"].find((x) => on[x]);
       $("owned").innerHTML = html; $("owned").dataset.h = html;
-      if (k) $("owned").querySelector(`[data-${k}="${on[k]}"]`)?.focus();
+      if (k) $("owned").querySelector(`[data-${k}="${on[k]}"]`)?.focus({ preventScroll: true }); // the page must not jump while they read the chart
     }
   }
 
@@ -641,10 +642,11 @@
   }
   let rivals = null;
   async function loadRivals() {
-    const at = S.week.at, names = [...Object.keys(COINS), "EURUSD"], from = Math.floor(at / HOUR) * HOUR - DAY;
+    const at = S.week.at, from = Math.floor(at / HOUR) * HOUR - DAY;
     if (rivals && rivals.week === at && Date.now() - rivals.at < 20e3) return rivals.list;
-    const all = await Promise.all(names.map((k) => M.hours(k, from))), n = Math.min(...all.map((k) => k.length));
-    if (n < 25) throw new Error("short");
+    const got = (await Promise.all([...Object.keys(COINS), "EURUSD"].map(async (k) => [k, await M.hours(k, from)]))).filter(([, c]) => c.length > 24); // without a coin the source no longer has
+    if (!got.length) throw new Error("short");
+    const names = got.map(([k]) => k), all = got.map(([, c]) => c), n = Math.min(...all.map((c) => c.length));
     rivals = { week: at, at: Date.now(), list: E.rivals(Object.fromEntries(names.map((k, i) => { const c = all[i].slice(-n), px = S.week.px?.[k]; return [k, px ? [...c.slice(0, 24), px, ...c.slice(24)] : c]; })), 24, weekNo(at)) }; // they start at the price of the moment you joined
     return rivals.list;
   }
@@ -792,7 +794,7 @@
       ${left ? "" : steps}
       <section><h2>One-minute lessons</h2><ul class="lessons">${Object.entries(LESSONS).map(([k, [t]]) => `<li><button data-word="${k}">${t}</button></li>`).join("")}</ul></section>
       <section><h2>Words, in plain language</h2><div class="words">${Object.entries(WORDS).map(([k, [t]]) => `<button data-word="${k}">${t}</button>`).join("")}</div></section>
-      <section class="quiet wide"><p class="lead">Prices: <a href="https://docs.coinmetrics.io/packages/coin-metrics-community-data" target="_blank" rel="noopener" style="color:inherit">Coin Metrics Community Data</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>, turned into candles and rupees by this app and given without any warranty. Old crypto days use that day's own dollar rate. These are world prices, and Indian exchanges often differ by a few percent. Older forex days, the dollar in rupees and all rupee amounts use the reference rates of the European Central Bank, through Frankfurter${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts, copyright TradingView, Inc. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. Nobody named here has checked or approved this app. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules and complaints</a></p></section></div>`;
+      <section class="quiet wide"><p class="lead">Prices: <a href="https://docs.coinmetrics.io/packages/coin-metrics-community-data" target="_blank" rel="noopener" style="color:inherit">Coin Metrics Community Data</a>, licensed under <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a>, turned into candles and rupees by this app and given without any warranty. Old crypto days use that day's own dollar rate. These are world prices, and Indian exchanges often differ by a few percent. Older forex days, the dollar in rupees and all rupee amounts are worked out from the reference rates of the European Central Bank, through Frankfurter${live.rateOld ? " (today's rate didn't load, so rupee amounts are approximate)" : ""}. The charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener" style="color:inherit">TradingView</a> Lightweight Charts, copyright TradingView, Inc. Fees are a typical guess and real ones differ. The tax is the 2026-27 rule in simple form. This is practice, not advice. Nobody named here has checked or approved this app. <a href="privacy.html" style="color:inherit">Privacy</a>, <a href="terms.html" style="color:inherit">rules and complaints</a></p></section></div>`;
   }
   let wipeText = "Tap a number above.";
   async function showWipe() {
@@ -1048,6 +1050,7 @@
   function go(view) { ui.view = view; render(); scrollTo(0, 0); $("view").focus({ preventScroll: true }); }
   function render() {
     if (!S) return;
+    const at = $("view").contains(document.activeElement) && document.activeElement.id; // keyboard users keep their place
     desk?.ch.remove(); gdesk?.ch.remove(); pdesk?.ch.remove(); desk = gdesk = pdesk = null; clearLab(); // the page below them is about to go
     $("nav").innerHTML = Object.entries(VIEWS).map(([k, [t, icon]]) => `<button data-go="${k}" class="${k === "machine" ? "roomy" : ""}" ${ui.view === k ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icon}"/></svg>${t}</button>`).join("");
     $("view").innerHTML = { trade: tradePage, lab: labPage, money: moneyPage, league: leaguePage, machine: machinePage, coach: coachPage }[ui.view]();
@@ -1057,6 +1060,7 @@
     if (ui.view === "machine" && G) drawGame();
     if (ui.view === "lab") showResult();
     refresh();
+    if (at) $(at)?.focus({ preventScroll: true });
   }
   function refresh() {
     const down = ["crypto", "forex"].filter((m) => { const at = Math.max(0, ...M.of(m).map((k) => live.at[k] || 0)); return at ? Date.now() - at > 30e3 : tick.failed; });

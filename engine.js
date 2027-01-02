@@ -103,7 +103,7 @@
     if (o.part && o.part < 1) {
       const cut = (l, p) => ({ ...l, qty: l.qty * p, paid: l.paid * p, cost: l.cost * p, buyFee: l.buyFee * p });
       s.lots[i] = cut(lot, 1 - o.part);
-      lot = { ...cut(lot, o.part), id: s.nextId++ };
+      lot = { ...cut(lot, o.part), id: s.nextId++, of: lot.of || lot.id };
     } else s.lots.splice(i, 1);
     const q = quoteSell(lot, o.usd * o.rate, s.shareGain);
     if (ruleOf(lot).offset) s.shareGain = (s.shareGain || 0) + q.gain;
@@ -116,7 +116,8 @@
 
   const SHORT_END = 1.95; // near double, a short has lost all its money, so it closes whatever its owner set
   /** Sales and waiting orders of one coin, candle by candle, so that things happen in the order they would have.
-      shortcut: an order that fills in a candle has its safety sell checked from the next one; and other coins' sales in the same absence may free cash too late */
+      shortcut: an order that fills in a candle has its safety sell checked from the next one; and after an absence coins are done one by one,
+      so cash from another coin's sale, or from a sale in the same candle, can come a little too early or too late */
   function walk(s, coin, candles, rate) {
     const all = { sold: [], filled: [], dropped: [] };
     for (const c of candles) { all.sold.push(...autoSell(s, coin, [c], rate)); const f = fill(s, coin, [c], rate); all.filled.push(...f.filled); all.dropped.push(...f.dropped); }
@@ -233,7 +234,7 @@
   /** The numbers traders look at. null: no finished trades. factor: rupees won for each rupee lost. */
   function stats(closed) {
     if (!closed.length) return null;
-    const by = {}; for (const t of closed) { const k = `${t.coin} ${t.buyAt}`; by[k] = { keep: (by[k]?.keep || 0) + t.keep }; } // sold in parts is still one trade
+    const by = {}; for (const t of closed) { const k = t.of || t.id; by[k] = { keep: (by[k]?.keep || 0) + t.keep }; } // sold in parts is still one trade
     const trades = Object.values(by), sum = (a) => a.reduce((x, t) => x + t.keep, 0), w = trades.filter((t) => t.keep > 0), l = trades.filter((t) => t.keep <= 0);
     let run = 0, top = 0, fall = 0;
     for (const t of [...closed].sort((a, b) => a.sellAt - b.sellAt)) { run += t.keep; top = Math.max(top, run); fall = Math.max(fall, top - run); }
@@ -269,8 +270,8 @@
       return money / 10000 - 1;
     };
     return [
-      ["Bitcoin holder", "Buys Bitcoin on day one and never looks", play(() => "BTC")],
-      ["Euro holder", "Buys euros on day one and never looks", play(() => "EURUSD")],
+      ...(closes.BTC ? [["Bitcoin holder", "Buys Bitcoin on day one and never looks", play(() => "BTC")]] : []),
+      ...(closes.EURUSD ? [["Euro holder", "Buys euros on day one and never looks", play(() => "EURUSD")]] : []),
       ["Winner chaser", "Every day, jumps to yesterday's biggest riser", play((i) => best(i, 1))],
       ["Dip buyer", "Every day, jumps to yesterday's biggest faller", play((i) => best(i, -1))],
       ["Coin flipper", "Every day, picks at random or stays out", play(() => [...coins, null][roll(coins.length + 1)])],

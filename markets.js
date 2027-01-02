@@ -83,7 +83,7 @@
   async function rates(metric, coins, step, more) {
     await turn();
     const out = Object.fromEntries(coins.map((c) => [c, []]));
-    for (const r of (await getJson(`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=${coins}&metrics=${metric}&frequency=${step}&${more}`)).data) if (+r[metric] > 0) out[r.asset].push({ t: Date.parse(r.time.slice(0, 19) + "Z"), p: +r[metric] });
+    for (const r of (await getJson(`https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=${coins}&metrics=${metric}&frequency=${step}&ignore_unsupported_errors=true&${more}`)).data) if (+r[metric] > 0) out[r.asset].push({ t: Date.parse(r.time.slice(0, 19) + "Z"), p: +r[metric] });
     return out;
   }
   /** Prices the way this pair is quoted. While its market is closed the last price stays. */
